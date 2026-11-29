@@ -20,6 +20,7 @@ type Recognition = {
   onresult: ((event: SpeechResultEvent) => void) | null;
   onerror: ((event: SpeechErrorEvent) => void) | null;
   onend: (() => void) | null;
+  onaudiostart: (() => void) | null;
   start(): void;
   stop(): void;
   abort(): void;
@@ -131,6 +132,7 @@ export function useSpeechInput({ language, onText }: Options) {
       let heard = false;
       let firstResultAt: number | null = null;
       let lastResultAt: number | null = null;
+      let wordsHeard = 0;
       let silence: ReturnType<typeof setTimeout> | null = null;
       const armSilence = () => {
         if (silence) clearTimeout(silence);
@@ -145,14 +147,23 @@ export function useSpeechInput({ language, onText }: Options) {
           if (result.isFinal) finalText = appendTranscript(finalText, piece);
           else interimText = appendTranscript(interimText, piece);
         }
-        if (appendTranscript(finalText, interimText)) {
+        const spoken = appendTranscript(finalText, interimText);
+        // Speaking time ends at the last NEW word. Chrome also sends events after the Candidate
+        // has stopped (finishing a phrase, background noise); those must not add time (UC07-05).
+        const words = spoken ? spoken.split(/\s+/).length : 0;
+        if (words > wordsHeard) {
+          wordsHeard = words;
           heard = true;
           lastResultAt = performance.now();
           if (firstResultAt === null) firstResultAt = lastResultAt;
+          armSilence(); // only new words restart the 7 s silence count
         }
-        armSilence();
-        onTextRef.current(appendTranscript(base, appendTranscript(finalText, interimText)));
+        if (spoken) onTextRef.current(appendTranscript(base, spoken));
       };
+
+      // Count the 7 s of silence from the moment the microphone really listens (after the
+      // permission prompt), so the mic also stops when nothing is said at all (UC-07 AF3, UC07-04).
+      rec.onaudiostart = () => armSilence();
 
       rec.onerror = (event) => {
         failure = mapError(event.error) ?? failure;
@@ -161,8 +172,10 @@ export function useSpeechInput({ language, onText }: Options) {
       rec.onend = () => {
         if (silence) clearTimeout(silence);
         recognition.current = null;
-        // Keep everything recognised so far, also after a network error (UC-07 AF4).
-        onTextRef.current(appendTranscript(base, appendTranscript(finalText, interimText)));
+        // Keep everything recognised so far, also after a network error (UC-07 AF4). When nothing
+        // was recognised the box is left exactly as it was, including a trailing space (UC07-04).
+        const spoken = appendTranscript(finalText, interimText);
+        if (spoken) onTextRef.current(appendTranscript(base, spoken));
         // Speaking time: from the first to the last recognised words, plus the delay before the
         // first words arrive. Waiting before speaking (or for the permission prompt) and the
         // silence before "Stop" are not counted, so they do not lower the speaking pace.
@@ -195,6 +208,7 @@ export function useSpeechInput({ language, onText }: Options) {
       rec.onresult = null;
       rec.onerror = null;
       rec.onend = null;
+      rec.onaudiostart = null;
       rec.abort();
       recognition.current = null;
     },
