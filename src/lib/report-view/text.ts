@@ -1,3 +1,4 @@
+import type { ReportLoadErrorCode } from "./client";
 import type { ReportCriterion, ReportResponse, ReportSummaryErrorCode } from "./types";
 
 // UI text of the Report page, in the language of the interview session (like the chat page).
@@ -6,6 +7,7 @@ type ReportText = {
   title: string;
   back: string;
   exportPdf: string;
+  exportingPdf: string;
   share: string;
   soon: string;
   types: Record<ReportResponse["settings"]["type"], string>;
@@ -56,6 +58,7 @@ export const REPORT_TEXT: Record<"vi" | "en", ReportText> = {
     title: "Báo cáo kết quả phỏng vấn",
     back: "Về Dashboard",
     exportPdf: "Xuất PDF",
+    exportingPdf: "Đang tạo PDF…",
     share: "Chia sẻ báo cáo",
     soon: "Sắp có",
     types: { hr: "Phỏng vấn HR", technical: "Phỏng vấn kỹ thuật", behavioral: "Phỏng vấn hành vi" },
@@ -114,6 +117,7 @@ export const REPORT_TEXT: Record<"vi" | "en", ReportText> = {
     title: "Interview results report",
     back: "Back to Dashboard",
     exportPdf: "Export PDF",
+    exportingPdf: "Creating PDF…",
     share: "Share report",
     soon: "Coming soon",
     types: { hr: "HR interview", technical: "Technical interview", behavioral: "Behavioral interview" },
@@ -177,6 +181,15 @@ export const REPORT_STATE_TEXT = {
   retrying: "Đang thử lại phần tóm tắt…",
   retryFailed: "Chưa thử lại được phần tóm tắt. Các điểm số bên dưới vẫn đúng. Hãy thử lại sau.",
   retry: "Thử lại",
+  pdfFailed: {
+    UNAUTHORIZED: "Bạn chưa đăng nhập, nên chưa xuất được PDF. Hãy đăng nhập lại.",
+    NOT_FOUND: "Không tìm thấy báo cáo để xuất PDF.",
+    SESSION_NOT_COMPLETED: "Buổi phỏng vấn chưa kết thúc, nên chưa xuất được PDF.",
+    NO_SCORED_ANSWERS: "Chưa có câu trả lời nào được chấm điểm, nên chưa xuất được PDF. Hãy thử lại sau.",
+    SERVER_ERROR: "Chưa tạo được PDF. Báo cáo trên màn hình không bị ảnh hưởng, hãy thử lại.",
+    NETWORK: "Không kết nối được máy chủ để tạo PDF. Kiểm tra mạng rồi thử lại.",
+    INVALID_RESPONSE: "Tệp PDF nhận về không hợp lệ. Hãy thử lại.",
+  } satisfies Record<ReportLoadErrorCode, string>,
   toDashboard: "Về Dashboard",
   toLogin: "Đăng nhập",
   toInterview: "Quay lại buổi phỏng vấn",
