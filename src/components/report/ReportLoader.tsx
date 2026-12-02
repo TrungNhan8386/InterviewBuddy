@@ -9,6 +9,7 @@ import { USE_MOCK } from "@/lib/interview-chat/client";
 import { ReportLoadError, loadReport, type ReportLoadErrorCode } from "@/lib/report-view/client";
 import { mockReport } from "@/lib/report-view/mock";
 import { REPORT_STATE_TEXT as S } from "@/lib/report-view/text";
+import { useBookmarks } from "@/lib/history/use-bookmarks";
 import type { ReportResponse } from "@/lib/report-view/types";
 
 // Loads the report of one session and shows it (UC-09). Owner: Tài. Jira: SCRUM-198.
@@ -32,6 +33,8 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
   const [retryingSummary, setRetryingSummary] = useState(false);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // UC-12 (Khang, SCRUM-239): bookmark icons in the timeline, shown once the bookmark API is deployed.
+  const bookmarks = useBookmarks();
 
   useEffect(() => {
     if (USE_MOCK) return;
@@ -111,7 +114,11 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
           {S.retryFailed}
         </p>
       )}
-      <ReportView report={state.report} onRetrySummary={retryingSummary ? undefined : () => void retrySummary()} />
+      <ReportView
+        report={state.report}
+        onRetrySummary={retryingSummary ? undefined : () => void retrySummary()}
+        bookmarks={bookmarks}
+      />
     </div>
   );
 }
