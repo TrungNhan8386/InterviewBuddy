@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import type { CHAT_TEXT } from "@/lib/interview-chat/text";
-import type { ChatSession, EndReason } from "@/lib/interview-chat/types";
+import { practiceBackHref, type ChatSession, type EndReason } from "@/lib/interview-chat/types";
 
 type Props = {
   text: (typeof CHAT_TEXT)["vi"];
@@ -37,6 +37,7 @@ export default function EndScreen({ text, session, reason, endedAt, onReview }: 
   const started = session.startedAt ? Date.parse(session.startedAt) : NaN;
   const limit = session.settings.durationMinutes * 60_000;
   const practice = session.practice ?? null;
+  const backHref = practiceBackHref(practice);
   const used = endedAt !== null && Number.isFinite(started)
     ? (practice ? endedAt - started : Math.min(endedAt - started, limit)) : null;
 
@@ -78,12 +79,12 @@ export default function EndScreen({ text, session, reason, endedAt, onReview }: 
       {practice ? (
         <div className="rounded-lg border border-dashed border-slate-300 p-4">
           <p className="text-sm text-slate-600">{text.practiceNoReport}</p>
-          {practice.sourceSessionId && (
+          {backHref && (
             <Link
-              href={`/reports/${practice.sourceSessionId}`}
+              href={backHref}
               className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 sm:w-auto"
             >
-              {text.backToReport}
+              {practice.returnTo === "feedback" ? text.backToFeedback : text.backToReport}
             </Link>
           )}
         </div>
