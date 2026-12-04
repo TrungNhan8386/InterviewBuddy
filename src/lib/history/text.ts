@@ -6,7 +6,7 @@ export const HISTORY_TEXT = {
   title: "History",
   subtitle: "Các buổi phỏng vấn của bạn, mới nhất trước. Bấm một buổi để xem lại báo cáo.",
   sampleNotice:
-    "Dữ liệu mẫu: trang này chưa nối API lịch sử (sẽ nối ở tuần 9). Các buổi dưới đây không phải dữ liệu thật của bạn.",
+    "Dữ liệu mẫu: API lịch sử chưa có trên máy chủ nên trang đang hiện dữ liệu minh họa, không phải dữ liệu thật của bạn.",
   progressTitle: "Progress Overview",
   progressHint: "Điểm tổng của từng buổi đã hoàn thành, theo thời gian.",
   progressFew: "Cần ít nhất 2 buổi có điểm để vẽ xu hướng.",
@@ -24,6 +24,7 @@ export const HISTORY_TEXT = {
   practice: "Luyện tập",
   status: { in_progress: "Chưa xong", completed: "Hoàn thành", abandoned: "Đã dừng" } satisfies Record<HistoryStatus, string>,
   viewReport: "Xem báo cáo",
+  review: "Xem lại",
   resume: "Tiếp tục",
   noScore: "—",
   noRole: "Buổi phỏng vấn",
@@ -36,5 +37,15 @@ export const HISTORY_TEXT = {
   errorTitle: "Không tải được lịch sử",
   errorHint: "Kiểm tra kết nối mạng rồi thử lại. Dữ liệu của bạn không bị thay đổi.",
   retry: "Thử lại",
+  // Bookmarks (UC-11 AF4, UC-12 AF2, SCRUM-239)
+  tabs: { sessions: "Sessions", bookmarks: "Bookmarked questions" },
+  bookmarksTitle: "Bookmarked questions",
+  bookmarksHint: "Các câu hỏi bạn đã đánh dấu trên báo cáo. Bấm biểu tượng để bỏ đánh dấu.",
+  bookmarksEmptyTitle: "Bạn chưa đánh dấu câu hỏi nào",
+  bookmarksEmptyHint: "Mở báo cáo của một buổi phỏng vấn và bấm biểu tượng đánh dấu cạnh câu hỏi để lưu lại ở đây.",
+  bookmarksError: "Không tải được danh sách câu hỏi đã đánh dấu.",
+  bookmarkedOn: (date: string) => `Đánh dấu ${date}`,
+  openReport: "Mở báo cáo",
+  openSession: "Mở buổi",
   typeShort: { hr: "HR", technical: "Kỹ thuật", behavioral: "Hành vi" } satisfies Record<HistoryType, string>,
 };

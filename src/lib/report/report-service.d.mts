@@ -8,6 +8,8 @@ export type SummaryErrorCode =
 
 export interface ReportTimelineItem {
   position: number;
+  /** Id of the question, for bookmarks (UC-12); missing in older saved data. */
+  questionId?: string | null;
   kind: 'main' | 'follow_up' | 'practice';
   topic: string | null;
   question: string;

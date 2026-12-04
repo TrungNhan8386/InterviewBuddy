@@ -42,6 +42,14 @@ function Action({ s }: { s: HistorySession }) {
       </Link>
     );
   }
+  // UC-10: a practice session has no report; it opens the chat page (questions, answers, feedback).
+  if (s.status === "completed" && s.isPractice) {
+    return (
+      <Link href={`/interview/${s.id}`} className={`${cls} border border-slate-300 bg-white text-slate-700 hover:bg-slate-100`}>
+        {t.review}
+      </Link>
+    );
+  }
   if (s.status === "completed") {
     return (
       <Link href={`/reports/${s.id}`} className={`${cls} border border-slate-300 bg-white text-slate-700 hover:bg-slate-100`}>

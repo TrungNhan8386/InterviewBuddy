@@ -118,6 +118,8 @@ export function buildReport(session, questionRows, previous = null) {
     const offset = askedAt && Number.isFinite(startedAt) ? Math.max(0, Math.round((Date.parse(askedAt) - startedAt) / 1000)) : null;
     return {
       position: q.position,
+      // Bookmark a question from the report (UC-12, SCRUM-239).
+      questionId: q.id ?? null,
       kind: q.kind,
       topic: q.topic ?? null,
       question: q.content,
