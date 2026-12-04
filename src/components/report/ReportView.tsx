@@ -8,6 +8,8 @@ import BookmarkButton from "@/components/bookmark/BookmarkButton";
 import { BOOKMARK_TEXT } from "@/lib/history/bookmark-text";
 import { HISTORY_MOCK } from "@/lib/history/client";
 import type { BookmarkControls } from "@/lib/history/use-bookmarks";
+import ShareReport from "@/components/report/ShareReport";
+import { USE_MOCK } from "@/lib/interview-chat/client";
 import { REPORT_TEXT } from "@/lib/report-view/text";
 import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/report-view/types";
 
@@ -15,7 +17,7 @@ import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/
 // Sections follow the UI Design document: overview cards, score by criterion, summary
 // (strengths / improvements), speaking indicators and the session timeline.
 // W8: the page loads GET /api/report/{sessionId} and passes onRetrySummary (?retry=summary).
-// Export PDF and Share are placeholders until Week 9 (UC-14, UC-15).
+// Export PDF is a placeholder until UC-14. Share opens the UC-15 dialog (Nhân, SCRUM-251/252).
 
 // W9 (Khang, SCRUM-239/240): `bookmarks` adds the bookmark icon to each timeline question (UC-12);
 // `shared` is the read-only page for a mentor (UC-16): no links into the app, no buttons that
@@ -123,9 +125,13 @@ export default function ReportView({ report, onRetrySummary, bookmarks, shared =
           <Button variant="secondary" disabled title={t.soon}>
             {t.exportPdf}
           </Button>
-          <Button variant="secondary" disabled title={t.soon}>
-            {t.share}
-          </Button>
+          <ShareReport
+            sessionId={report.sessionId}
+            language={report.settings.language}
+            label={t.share}
+            disabled={USE_MOCK}
+            disabledTitle={t.soon}
+          />
         </div>
         )}
       </div>
