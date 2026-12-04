@@ -39,7 +39,9 @@ try {
     return output;
   } };
   const service = createFeedbackService({ repository, provider, consume: createAiCallCounter(supabase),
-    timeoutMs: Number(process.env.GEMINI_FEEDBACK_TIMEOUT_MS || 10000) });
+    timeoutMs: Number(process.env.GEMINI_FEEDBACK_TIMEOUT_MS || 10000),
+    attemptTimeoutMs: process.env.GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS
+      ? Number(process.env.GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS) : undefined });
   report.model = provider.model;
   const cases = [
     { id: 'EN-behavioral', type: 'behavioral', language: 'en', answer: context.answer },

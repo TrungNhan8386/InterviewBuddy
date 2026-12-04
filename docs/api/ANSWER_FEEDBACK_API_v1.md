@@ -25,7 +25,7 @@ See [request](examples/evaluate-answer.request.json), [behavioral response](exam
 6. On refresh/resume after a saved answer, first GET its feedback. If already saved, display it; if not evaluated or failed, offer evaluation or continuation. If generation is busy, disable duplicate submission and retry after a short wait. Do not poll indefinitely: after a failed or disconnected POST, read stored feedback before retrying POST.
 7. Report/History opens use GET only and return to their own origin. Back to Question views the saved answer without editing it. Similar-question practice must keep the original interview anchor and feedback; practice integration belongs to UC-10.
 
-The current main Chat code still advances immediately after saving an answer. This PR supplies the backend contract rather than silently taking over Khang's UI task. End-to-end UC-06 → UC-08 → Continue acceptance remains pending that integration.
+Chat saves the answer before requesting feedback and waits for **Continue Interview** before advancing. Voice input uses the same saved-answer contract; neither `sessionId` nor transcript text belongs in the feedback request. Physical microphone and deployed-environment acceptance still need separate checks.
 
 ## Scoring and response semantics
 
@@ -39,9 +39,9 @@ Invalid scores, absent required fields, invented quotes, invalid STAR applicabil
 
 ## Retry and error handling
 
-The generation budget defaults to **10,000 ms**, shared by at most two provider attempts. `GEMINI_FEEDBACK_TIMEOUT_MS` allows 1,000–45,000 ms. This is a time budget, not proof of the staging p95 requirement. Every actual attempt consumes the existing daily AI allowance; replay and GET consume none.
+The generation budget defaults to **10,000 ms**, shared by at most two provider attempts. `GEMINI_FEEDBACK_TIMEOUT_MS` allows 1,000–45,000 ms. Each attempt has a fresh abort signal and defaults to `floor(total budget * 0.8)` (8,000 ms at the default), reserving the remaining total budget for one retry after an attempt timeout. The second attempt is always capped by the remaining total budget, so it does not receive another full 8 seconds. Optional `GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS` overrides that per-attempt limit; it must be an integer of at least 100 ms and less than the total budget. The total budget still caps both attempts and quota checks together; database claim/save/release and network overhead sit outside that generation budget. This is a time budget, not proof of the staging p95 requirement. Every actual attempt must pass its own daily AI allowance check; replay and GET consume none.
 
-Automatically retry once only for invalid output or a temporary provider failure while time remains. Do not automatically retry daily allowance exhaustion, provider rate limits, safety blocks, configuration errors, cancellation or an expired deadline. An active 60-second database reservation prevents parallel requests from billing two generations. A stale token cannot save over a newer generation. No transaction stays open across Gemini calls.
+Automatically retry once for invalid output, a temporary provider failure or a **per-attempt** timeout while the total budget remains. Do not automatically retry daily allowance exhaustion, provider rate limits, safety blocks, configuration errors, caller cancellation or an expired **total** deadline. A timed-out provider result is never saved. An active 60-second database reservation prevents parallel requests from billing two generations. A stale token cannot save over a newer generation. No transaction stays open across Gemini calls.
 
 | HTTP | Error code | UI action |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Apply `src/supabase/migrations/20261122000000_answer_feedback.sql` after existin
 
 The server still uses the signed-in user's Supabase client, never service-role access for evaluation. The `feedbacks.answer_id` unique constraint guarantees one result per answer. The stored validated payload includes individual reasons/quotes and outline; score columns remain available to Report. `next_action` remains null: scoring does not decide the next interview question. Deleting an interview cascades to feedback and reservation rows.
 
-Required existing configuration: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, server-only `GEMINI_API_KEY`. Optional: `GEMINI_FEEDBACK_MODEL` (falls back to `GEMINI_MODEL`, then the existing default), `GEMINI_FEEDBACK_TIMEOUT_MS`, `AI_DAILY_LIMIT`, `FEEDBACK_TIMING_LOGS=1`. Timing logs contain stages, attempt number, safe error code and elapsed milliseconds only.
+Required existing configuration: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, server-only `GEMINI_API_KEY`. Optional: `GEMINI_FEEDBACK_MODEL` (falls back to `GEMINI_MODEL`, then the existing default), `GEMINI_FEEDBACK_TIMEOUT_MS`, `GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS`, `AI_DAILY_LIMIT`, `FEEDBACK_TIMING_LOGS=1`. Timing logs contain stages, attempt number, safe error code and elapsed milliseconds only.
 
 ## Verification and handoff
 
