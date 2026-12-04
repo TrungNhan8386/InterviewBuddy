@@ -52,7 +52,20 @@ export type ChatSession = {
   practice?: ChatPractice | null;
 };
 
-export type ChatPractice = { mode: "single" | "all"; total: number; sourceSessionId: string | null };
+export type ChatPractice = {
+  mode: "single" | "all";
+  total: number;
+  sourceSessionId: string | null;
+  // "feedback": started with "Practice Similar Question" (UC-08 AF3, SCRUM-261); the way back
+  // is the original interview, which shows the same feedback again. Missing = "report".
+  returnTo?: "report" | "feedback";
+};
+
+/** Where a practice session goes back to: the source report or the original feedback. */
+export function practiceBackHref(practice: ChatPractice | null | undefined): string | null {
+  if (!practice?.sourceSessionId) return null;
+  return practice.returnTo === "feedback" ? `/interview/${practice.sourceSessionId}` : `/reports/${practice.sourceSessionId}`;
+}
 
 export type NextAction = "follow_up" | "next_topic" | "end";
 export type NextResult = { action: NextAction; question: ChatQuestion | null };

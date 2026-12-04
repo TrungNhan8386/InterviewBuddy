@@ -18,6 +18,9 @@ import { AnswerFeedbackError } from "@/lib/answer-feedback/types";
 import type { InterviewStreamStatus } from "@/lib/interview/next-stream-client.mjs";
 import { USE_MOCK, endSession, loadChatSession, requestNext, saveAnswer } from "@/lib/interview-chat/client";
 import { CHAT_TEXT } from "@/lib/interview-chat/text";
+import { startSimilarPractice } from "@/lib/practice-view/client";
+import { PRACTICE_TEXT } from "@/lib/practice-view/text";
+import { PracticeViewError } from "@/lib/practice-view/types";
 import {
   ANSWER_MAX_CHARS,
   InterviewChatError,
@@ -25,6 +28,7 @@ import {
   type ChatErrorCode,
   type ChatSession,
   type EndReason,
+  practiceBackHref,
 } from "@/lib/interview-chat/types";
 
 // Screen 4 (Chat Interview), /interview/[id]. Owner: Khang. Jira: SCRUM-95.
@@ -92,6 +96,10 @@ export default function InterviewChat({ sessionId }: { sessionId: string }) {
   // SCRUM-172: feedback of the last saved answer (UC-08).
   const [feedback, setFeedback] = useState<FeedbackState>({ kind: "loading" });
   const [feedbackCollapsed, setFeedbackCollapsed] = useState(false);
+  // "Practice Similar Question" (UC-08 AF3, SCRUM-261): the feedback stays on screen while it opens.
+  const [similar, setSimilar] = useState<{ busy: boolean; error: string | null; blocked: boolean }>({
+    busy: false, error: null, blocked: false,
+  });
   const scoring = useRef<AbortController | null>(null);
   useEffect(() => () => scoring.current?.abort(), []);
 
@@ -201,6 +209,7 @@ export default function InterviewChat({ sessionId }: { sessionId: string }) {
     scoring.current?.abort();
     scoring.current = null;
     setFeedbackCollapsed(false);
+    setSimilar({ busy: false, error: null, blocked: false });
     void fetchNext(answerId, false);
   }
 
@@ -288,6 +297,23 @@ export default function InterviewChat({ sessionId }: { sessionId: string }) {
     await evaluate(answerId, content);
   }
 
+  async function practiceSimilar(answerId: string) {
+    if (!session || similar.busy) return;
+    const language = session.settings.language;
+    setSimilar({ busy: true, error: null, blocked: false });
+    try {
+      const practiceId = await startSimilarPractice(answerId);
+      if (!alive.current) return;
+      // The original interview stays as it is; coming back shows this feedback again (UC-06 AF8).
+      router.push(`/interview/${practiceId}`);
+    } catch (error) {
+      if (!alive.current) return;
+      const code = error instanceof PracticeViewError ? error.code : "SERVER_ERROR";
+      const message = FEEDBACK_TEXT[language].practiceSimilarErrors[code] ?? PRACTICE_TEXT[language].errors[code];
+      setSimilar({ busy: false, error: message, blocked: code === "AI_DAILY_LIMIT" || code === "NOT_ENOUGH_SCORES" });
+    }
+  }
+
   function retry() {
     if (phase.kind !== "error") return;
     if (phase.retry === "save") {
@@ -314,8 +340,9 @@ export default function InterviewChat({ sessionId }: { sessionId: string }) {
       if (!alive.current) return;
       setConfirmEnd(false);
       // UC-06: ending before any answer closes the session without a report → back to the Dashboard.
+      // A practice session goes back to where it was opened from (report or feedback, UC-10).
       if (!session.turns.some((t) => t.answer && t.answer.id !== "pending")) {
-        router.push("/dashboard");
+        router.push(practiceBackHref(session.practice) ?? "/dashboard");
         return;
       }
       setSession({ ...session, status: "completed" });
@@ -393,6 +420,17 @@ export default function InterviewChat({ sessionId }: { sessionId: string }) {
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{text.mockNotice}</p>
         )}
 
+        {session.practice?.returnTo === "feedback" && (
+          <p className="flex flex-col gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-900 sm:flex-row sm:items-center sm:justify-between">
+            <span>{text.practiceSimilarNote}</span>
+            {practiceBackHref(session.practice) && !ended && (
+              <Link href={practiceBackHref(session.practice) ?? "/dashboard"} className="shrink-0 font-medium underline underline-offset-2">
+                {text.backToFeedback}
+              </Link>
+            )}
+          </p>
+        )}
+
         <ChatHeader
           text={text}
           settings={session.settings}
@@ -460,6 +498,11 @@ export default function InterviewChat({ sessionId }: { sessionId: string }) {
             onRetry={() => void evaluate(phase.answerId, last.answer?.content ?? "")}
             onCancel={() => scoring.current?.abort()}
             onContinue={() => continueInterview(phase.answerId)}
+            // Not inside a practice session, and only once the answer has scores.
+            onPracticeSimilar={!session.practice && feedback.kind === "ready" ? () => void practiceSimilar(phase.answerId) : undefined}
+            practiceBusy={similar.busy}
+            practiceError={similar.error}
+            practiceBlocked={similar.blocked}
           />
         ) : ended ? (
           <EndScreen
