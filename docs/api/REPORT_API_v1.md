@@ -99,7 +99,8 @@ GET /api/report/{sessionId}/pdf
 - Same sign-in, data and errors (§4, JSON body) as `GET /api/report/{sessionId}`. The saved AI summary is reused; the PDF never retries it, so export after "Try again" if the summary was unavailable.
 - 200: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="interviewbuddy-report-YYYY-MM-DD.pdf"` (day of the interview, Vietnam time), `Cache-Control: private, no-store`.
 - Content, in the session language: title and settings, overall score and trend, criteria bars (STAR left out when it does not apply), speaking indicators, AI summary with strengths and areas to improve (or a note that it is unavailable), and the timeline. Every page has the "practice guidance, Confidence is an estimate" notice and page numbers.
-- Font: Geist, the app's font (`src/assets/fonts`, SIL Open Font License), which has every Vietnamese letter. Characters it cannot draw (emoji, other scripts) are printed as `?`.
+- Font: Geist, the app's font (`src/assets/fonts`, SIL Open Font License), which has every Vietnamese letter. Text is normalized to NFC first, so AI text with separate accent marks (NFD) prints as whole letters. Emoji are left out; other characters the font cannot draw (other scripts) are printed as `?`.
+- Layout: the settings fit on one line and the target position has its own line; pages after the first repeat a short header (app, title, interview date).
 - Code: `src/lib/report/report-pdf.mjs` (pdf-lib), route `src/app/api/report/[sessionId]/pdf/route.ts`. Sample: [examples/report.sample.pdf](examples/report.sample.pdf), made from the sample response.
 - **Report page (Tài, W9):** the Export PDF button can be a plain link: `<a href={`/api/report/${sessionId}/pdf`}>`. The cookie signs the request in and the browser downloads the file. On an error the response is JSON, so to show a message, `fetch` it first and check `response.ok`.
 
@@ -120,3 +121,4 @@ npm run test:report-api     # 11 checks against Supabase (incl. the PDF); makes 
 | v1.2 | 24/11/2026 | §6 PDF export `GET /api/report/{sessionId}/pdf` (UC-14, SCRUM-225) |
 | v1.3 | 27/11/2026 | `timeline[].answerId`, so the Report page can open the saved feedback of a question (Build 2 test UC09-01) |
 | v1.4 | 04/12/2026 | Opening the report also refreshes the shared copy behind an active share link (UC-15, SCRUM-251). The share link itself: [SHARE_API_v1.md](SHARE_API_v1.md) |
+| v1.5 | 04/12/2026 | PDF (SCRUM-253): Vietnamese text in NFD form prints correctly, emoji are left out, clearer header and a running header on later pages |
