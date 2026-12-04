@@ -119,3 +119,4 @@ npm run test:report-api     # 11 checks against Supabase (incl. the PDF); makes 
 | v1.1 | 24/11/2026 | The AI summary is limited to 20 s (Build 2 test UC09-01 took 34 s when Gemini was slow). `npm run test:uc09-build2` runs the UC-09 Build 2 test cases. |
 | v1.2 | 24/11/2026 | §6 PDF export `GET /api/report/{sessionId}/pdf` (UC-14, SCRUM-225) |
 | v1.3 | 27/11/2026 | `timeline[].answerId`, so the Report page can open the saved feedback of a question (Build 2 test UC09-01) |
+| v1.4 | 04/12/2026 | Opening the report also refreshes the shared copy behind an active share link (UC-15, SCRUM-251). The share link itself: [SHARE_API_v1.md](SHARE_API_v1.md) |
