@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import {createTestDatabase} from './interview-next-db.mjs';
+import {createPlanningRepository} from '../lib/planning/repository.mjs';
+import {createPlanningService} from '../lib/planning/service.mjs';
+import {createReplanningService} from '../lib/planning/replan-service.mjs';
+import {createAiCallCounter} from '../lib/ai/daily-limit.mjs';
+import {progressInput,callRpc} from '../lib/planning/operations.mjs';
+import {operation,readSmallJson} from '../lib/planning/route-utils.mjs';
+import {PlanError} from '../lib/planning/contract.mjs';
+
+test('full migration sequence: generate, PATCH, replan, replay and failure retain data and bill exact quota',async t=>{
+ const s=await createTestDatabase();t.after(()=>s.db.close());await s.db.exec('reset role');
+ const migrated=['20261021000000_initial_schema.sql','20261030000000_interview_session_settings.sql','20261103000000_interview_next.sql'];
+ const folder=new URL('../supabase/migrations/',import.meta.url);
+ for(const name of (await readdir(folder)).filter(f=>f.endsWith('.sql')&&!migrated.includes(f)).sort())await s.db.exec(await readFile(new URL(name,folder),'utf8'));
+ await s.user();
+ const dates=(await s.db.query("select to_char((now() at time zone 'Asia/Ho_Chi_Minh')::date+i,'YYYY-MM-DD') d from generate_series(-2,2) i")).rows.map(r=>r.d);
+ const functions={read_practice_plan:[],claim_practice_plan_versioned:['p_fingerprint','p_plan_id','p_version'],finish_practice_plan_context:['p_token','p_fingerprint','p_payload','p_meta','p_replan'],release_practice_plan:['p_token'],update_practice_plan_task:['p_plan_id','p_date','p_completed'],consume_ai_call:['p_limit']};
+ const db={rpc:async(name,args={})=>{
+  const keys=functions[name];assert.ok(keys,'Unexpected RPC');
+  try{return {data:(await s.db.query(`select public.${name}(${keys.map((_,i)=>'$'+(i+1)).join(',')}) r`,keys.map(k=>args[k]))).rows[0].r,error:null};}catch(error){return {data:null,error};}
+ }};
+ const repository={...createPlanningRepository(db),context:async()=>null};
+ let calls=0,unavailable=false;
+ const provider={generate:async context=>{calls++;if(unavailable)throw new PlanError('AI_RATE_LIMITED',429);return {tasks:context.dates.map(date=>({date,criterion:'clarity',task:'Explain a project decision.',rationale:'Practise precise explanations.'}))};}};
+ const consume=createAiCallCounter(db);
+ const generate=createPlanningService({repository,provider,consume,today:()=>dates[0]});
+ const first=await generate.generate({interviewDate:dates[3],language:'en',targetPosition:'Developer',acceptGeneralPlan:true});
+ const request=new Request('http://local/api/practice-plan/'+first.plan.id+'/tasks/'+dates[0],{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"completed":true}'});
+ const patched=await operation(async()=>({plan:await callRpc(db,'update_practice_plan_task',progressInput(first.plan.id,dates[0],await readSmallJson(request)))}));
+ assert.equal(patched.status,200);assert.equal((await patched.json()).plan.tasks[0].completed,true);
+ const before=await repository.read();assert.equal(before.progressVersion,1);
+ const replan=createReplanningService({repository,provider,consume,today:()=>dates[2]});
+ assert.deepEqual((await replan.status()).replan.reasons,['missed_days']);
+ const result=await replan.replan();assert.equal(result.alreadySaved,false);assert.notEqual(result.plan.id,first.plan.id);
+ assert.deepEqual(result.plan.tasks.slice(0,2),before.tasks.slice(0,2));
+ assert.equal((await replan.status()).replan.needed,false);
+ assert.equal((await replan.replan()).alreadySaved,true);assert.equal(calls,2);
+ await assert.rejects(callRpc(db,'update_practice_plan_task',progressInput(first.plan.id,dates[2],{completed:true})),{code:'PLAN_CHANGED'});
+ unavailable=true;
+ await assert.rejects(generate.generate({interviewDate:dates[4],language:'en',targetPosition:'Developer',acceptGeneralPlan:true}),{code:'AI_RATE_LIMITED'});
+ assert.equal((await repository.read()).id,result.plan.id);
+ await assert.rejects(generate.generate({interviewDate:dates[4],language:'en',targetPosition:'Developer',acceptGeneralPlan:true}),{code:'PLAN_DAILY_LIMIT'});
+ assert.equal(calls,3);assert.deepEqual((await repository.read()).tasks,result.plan.tasks);
+ await s.db.exec('reset role');
+ assert.equal((await s.db.query('select count from public.practice_plan_usage')).rows[0].count,3);
+ assert.equal((await s.db.query('select calls from public.ai_usage_daily')).rows[0].calls,3);
+});
