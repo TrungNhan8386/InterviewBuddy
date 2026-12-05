@@ -8,12 +8,14 @@ import Card from "@/components/ui/Card";
 import { USE_MOCK } from "@/lib/interview-chat/client";
 import { ReportLoadError, loadReport, type ReportLoadErrorCode } from "@/lib/report-view/client";
 import { mockReport } from "@/lib/report-view/mock";
+import { fetchReportPdf, saveBlob } from "@/lib/report-view/pdf";
 import { REPORT_STATE_TEXT as S } from "@/lib/report-view/text";
 import type { ReportResponse } from "@/lib/report-view/types";
 
 // Loads the report of one session and shows it (UC-09). Owner: Tài. Jira: SCRUM-198.
 // States: loading, error (codes of docs/api/REPORT_API_v1.md §4), ready.
 // "Try again" of the AI summary calls ?retry=summary and keeps the scores on screen meanwhile.
+// SCRUM-249: Export PDF downloads /api/report/{sessionId}/pdf; a failure shows a message and keeps the report.
 // With NEXT_PUBLIC_INTERVIEW_MOCK=1 the sample report is shown (no API, no sign-in).
 
 type State =
@@ -32,6 +34,8 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
   const [retryingSummary, setRetryingSummary] = useState(false);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<ReportLoadErrorCode | null>(null);
 
   useEffect(() => {
     if (USE_MOCK) return;
@@ -61,6 +65,20 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
       setSummaryFailed(true);
     } finally {
       setRetryingSummary(false);
+    }
+  }
+
+  async function exportPdf() {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    setPdfError(null);
+    try {
+      const { blob, fileName } = await fetchReportPdf(sessionId);
+      saveBlob(blob, fileName);
+    } catch (error) {
+      setPdfError(codeOf(error));
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -111,7 +129,17 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
           {S.retryFailed}
         </p>
       )}
-      <ReportView report={state.report} onRetrySummary={retryingSummary ? undefined : () => void retrySummary()} />
+      {pdfError && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+          {S.pdfFailed[pdfError]}
+        </p>
+      )}
+      <ReportView
+        report={state.report}
+        onRetrySummary={retryingSummary ? undefined : () => void retrySummary()}
+        onExportPdf={USE_MOCK ? undefined : () => void exportPdf()}
+        exportingPdf={exportingPdf}
+      />
     </div>
   );
 }

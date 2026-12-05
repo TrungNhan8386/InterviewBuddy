@@ -8,13 +8,29 @@ import { PLAN_TEXT as T } from "@/lib/practice-plan/text";
 import type { PlanTask, PracticePlan } from "@/lib/practice-plan/types";
 
 // Screen: Practice Plan (UC-13). Owner: Tài. Jira: SCRUM-201 (skeleton with sample data).
-// Done checkboxes only change local state here. Later they are saved through the plan API (UC-13 AF1).
-// Generate plan and Add to Calendar are placeholders until the plan service exists.
+// Done checkboxes only change local state here. Later they are saved through the plan API (UC-13 AF1, SCRUM-248).
+// SCRUM-247: with a `generator` the button creates a plan through the API (see PracticePlanLoader);
+// without one (?demo=…) it is the placeholder of the skeleton. Add to Calendar is a placeholder.
+
+export type PlanGenerator = {
+  /** A request is running: the buttons are disabled and a status line shows. */
+  busy: boolean;
+  /** Message of the last failed request, already localized; null when there is none. */
+  error: { title: string; body: string } | null;
+  /** No scored report yet: ask the user to accept a general plan (needs a target position). */
+  needsGeneral: boolean;
+  run: (interviewDate: string, general?: { targetPosition: string }) => void;
+  cancelGeneral: () => void;
+};
 
 type Props = {
   /** Today in Asia/Ho_Chi_Minh, YYYY-MM-DD (from the server, so the page renders the same on both sides). */
   today: string;
   plan: PracticePlan | null;
+  /** Set by PracticePlanLoader; omitted for the sample (?demo=…) page. */
+  generator?: PlanGenerator;
+  /** Show the "sample data" note; false for a plan that comes from the API. */
+  sample?: boolean;
 };
 
 function dayNumber(day: string) {
@@ -30,11 +46,13 @@ function weekday(day: string) {
   return new Intl.DateTimeFormat("vi-VN", { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 }
 
-export default function PracticePlanView({ today, plan }: Props) {
+export default function PracticePlanView({ today, plan, generator, sample = true }: Props) {
   const [tasks, setTasks] = useState<PlanTask[]>(plan?.tasks ?? []);
   const [interviewDate, setInterviewDate] = useState(plan?.interviewDate ?? "");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState(false);
+  const [position, setPosition] = useState("");
+  const [positionError, setPositionError] = useState(false);
 
   function toggle(id: string) {
     setTasks((current) => current.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
@@ -45,8 +63,18 @@ export default function PracticePlanView({ today, plan }: Props) {
     if (!interviewDate) return setError(T.dateRequired);
     if (interviewDate < today) return setError(T.datePast);
     setError(null);
-    setNotice(true);
+    if (generator) generator.run(interviewDate);
+    else setNotice(true);
   }
+
+  function confirmGeneral() {
+    const targetPosition = position.trim();
+    if (!targetPosition) return setPositionError(true);
+    setPositionError(false);
+    generator?.run(interviewDate, { targetPosition });
+  }
+
+  const busy = generator?.busy ?? false;
 
   const doneCount = tasks.filter((item) => item.done).length;
   const percent = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
@@ -87,7 +115,9 @@ export default function PracticePlanView({ today, plan }: Props) {
               className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm"
             />
           </div>
-          <Button onClick={generate}>{T.generate}</Button>
+          <Button onClick={generate} disabled={busy}>
+            {T.generate}
+          </Button>
         </div>
         {error ? (
           <p id="interview-date-error" role="alert" className="mt-2 text-sm text-red-700">
@@ -99,13 +129,72 @@ export default function PracticePlanView({ today, plan }: Props) {
             {T.generateSoon}
           </p>
         ) : null}
+        {busy ? (
+          <p role="status" className="mt-2 text-sm text-slate-600">
+            {T.generating}
+          </p>
+        ) : null}
+        {generator?.error && !generator.needsGeneral ? (
+          <div role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+            <p className="font-medium">{generator.error.title}</p>
+            <p>{generator.error.body}</p>
+          </div>
+        ) : null}
       </Card>
+
+      {generator?.needsGeneral ? (
+        <Card className="space-y-3" role="alertdialog" aria-labelledby="general-title">
+          <h2 id="general-title" className="text-base font-semibold">
+            {T.general.title}
+          </h2>
+          <p className="text-sm text-slate-600">{T.general.body}</p>
+          <div className="space-y-1.5">
+            <label htmlFor="target-position" className="block text-sm font-medium text-slate-700">
+              {T.general.positionLabel}
+            </label>
+            <input
+              id="target-position"
+              type="text"
+              maxLength={200}
+              value={position}
+              onChange={(event) => {
+                setPosition(event.target.value);
+                setPositionError(false);
+              }}
+              aria-invalid={positionError ? true : undefined}
+              aria-describedby={positionError ? "target-position-error" : undefined}
+              className="min-h-11 w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 text-sm"
+            />
+            {positionError ? (
+              <p id="target-position-error" role="alert" className="text-sm text-red-700">
+                {T.general.positionRequired}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={confirmGeneral} disabled={busy}>
+              {T.general.confirm}
+            </Button>
+            <Link
+              href="/interview/new"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              {T.startInterview}
+            </Link>
+            <Button variant="secondary" onClick={generator.cancelGeneral} disabled={busy}>
+              {T.general.cancel}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       {plan ? (
         <>
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" role="note">
-            {T.sampleNote}
-          </p>
+          {sample ? (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" role="note">
+              {T.sampleNote}
+            </p>
+          ) : null}
 
           {plan.weakCriteria.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-sky-50 px-3 py-3 text-sm text-sky-800" role="note">
