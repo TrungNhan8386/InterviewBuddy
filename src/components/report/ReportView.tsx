@@ -4,6 +4,8 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import PracticeQuestions from "@/components/practice/PracticeQuestions";
+import ShareReport from "@/components/report/ShareReport";
+import { USE_MOCK } from "@/lib/interview-chat/client";
 import { REPORT_TEXT } from "@/lib/report-view/text";
 import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/report-view/types";
 
@@ -11,11 +13,14 @@ import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/
 // Sections follow the UI Design document: overview cards, score by criterion, summary
 // (strengths / improvements), speaking indicators and the session timeline.
 // W8: the page loads GET /api/report/{sessionId} and passes onRetrySummary (?retry=summary).
-// Export PDF and Share are placeholders until Week 9 (UC-14, UC-15).
+// W9 (SCRUM-249): Export PDF downloads the report through onExportPdf (UC-14); without it (sample page) the button
+// stays disabled. Share opens the UC-15 dialog (Nhân, SCRUM-251/252).
 
 type Props = {
   report: ReportResponse;
   onRetrySummary?: () => void;
+  onExportPdf?: () => void;
+  exportingPdf?: boolean;
 };
 
 const CRITERIA: ReportCriterion[] = ["content", "structure", "clarity", "confidence"];
@@ -71,7 +76,7 @@ function ScoreRing({ score, scale }: { score: number; scale: number }) {
   );
 }
 
-export default function ReportView({ report, onRetrySummary }: Props) {
+export default function ReportView({ report, onRetrySummary, onExportPdf, exportingPdf = false }: Props) {
   const t = REPORT_TEXT[report.settings.language];
   const { overview, speaking, summary } = report;
   const criteria = CRITERIA.filter((c) => c !== "structure" || report.structureApplies);
@@ -107,12 +112,22 @@ export default function ReportView({ report, onRetrySummary }: Props) {
           <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled title={t.soon}>
-            {t.exportPdf}
+          <Button
+            variant="secondary"
+            onClick={onExportPdf}
+            disabled={!onExportPdf || exportingPdf}
+            title={onExportPdf ? undefined : t.soon}
+            aria-busy={exportingPdf || undefined}
+          >
+            {exportingPdf ? t.exportingPdf : t.exportPdf}
           </Button>
-          <Button variant="secondary" disabled title={t.soon}>
-            {t.share}
-          </Button>
+          <ShareReport
+            sessionId={report.sessionId}
+            language={report.settings.language}
+            label={t.share}
+            disabled={USE_MOCK}
+            disabledTitle={t.soon}
+          />
         </div>
       </div>
 
