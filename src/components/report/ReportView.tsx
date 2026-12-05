@@ -6,7 +6,7 @@ import Card from "@/components/ui/Card";
 import PracticeQuestions from "@/components/practice/PracticeQuestions";
 import ShareReport from "@/components/report/ShareReport";
 import { USE_MOCK } from "@/lib/interview-chat/client";
-import { REPORT_TEXT } from "@/lib/report-view/text";
+import { REPORT_STATE_TEXT, REPORT_TEXT } from "@/lib/report-view/text";
 import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/report-view/types";
 
 // Screen 6 – Interview Results Report (UC-09). Owner: Tài. Jira: SCRUM-185 (skeleton with sample data).
@@ -14,10 +14,13 @@ import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/
 // (strengths / improvements), speaking indicators and the session timeline.
 // W8: the page loads GET /api/report/{sessionId} and passes onRetrySummary (?retry=summary).
 // Export PDF is a placeholder until UC-14. Share opens the UC-15 dialog (Nhân, SCRUM-251/252).
+// SCRUM-226: with answerHref, an answered timeline row links to the saved feedback of that answer
+// (UC-09 step 7); unanswered rows, and the sample reports (?demo=…), stay plain text.
 
 type Props = {
   report: ReportResponse;
   onRetrySummary?: () => void;
+  answerHref?: (answerId: string) => string;
 };
 
 const CRITERIA: ReportCriterion[] = ["content", "structure", "clarity", "confidence"];
@@ -73,7 +76,7 @@ function ScoreRing({ score, scale }: { score: number; scale: number }) {
   );
 }
 
-export default function ReportView({ report, onRetrySummary }: Props) {
+export default function ReportView({ report, onRetrySummary, answerHref }: Props) {
   const t = REPORT_TEXT[report.settings.language];
   const { overview, speaking, summary } = report;
   const criteria = CRITERIA.filter((c) => c !== "structure" || report.structureApplies);
@@ -275,7 +278,14 @@ export default function ReportView({ report, onRetrySummary }: Props) {
         <h2 className="text-base font-semibold">{t.timelineTitle}</h2>
         <ol className="mt-4 space-y-0">
           {report.timeline.map((item, index) => (
-            <TimelineRow key={item.position} item={item} last={index === report.timeline.length - 1} t={t} />
+            <TimelineRow
+              key={item.position}
+              item={item}
+              last={index === report.timeline.length - 1}
+              t={t}
+              href={item.answered && item.answerId && answerHref ? answerHref(item.answerId) : null}
+              linkText={REPORT_STATE_TEXT[report.settings.language]}
+            />
           ))}
         </ol>
       </Card>
@@ -288,7 +298,19 @@ export default function ReportView({ report, onRetrySummary }: Props) {
   );
 }
 
-function TimelineRow({ item, last, t }: { item: ReportTimelineItem; last: boolean; t: (typeof REPORT_TEXT)["vi"] }) {
+function TimelineRow({
+  item,
+  last,
+  t,
+  href,
+  linkText,
+}: {
+  item: ReportTimelineItem;
+  last: boolean;
+  t: (typeof REPORT_TEXT)["vi"];
+  href: string | null;
+  linkText: (typeof REPORT_STATE_TEXT)["vi"];
+}) {
   const tone = scoreTone(item.score);
   const details = [
     item.topic,
@@ -318,7 +340,18 @@ function TimelineRow({ item, last, t }: { item: ReportTimelineItem; last: boolea
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-sm text-slate-900">{item.question}</p>
+        {href ? (
+          <Link
+            href={href}
+            aria-label={`${linkText.openFeedback(item.position)}: ${item.question}`}
+            className="group mt-0.5 block rounded text-sm text-slate-900 hover:text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
+          >
+            <span className="underline-offset-2 group-hover:underline">{item.question}</span>
+            <span className="ml-2 whitespace-nowrap text-xs font-medium text-indigo-700">{linkText.viewFeedback} →</span>
+          </Link>
+        ) : (
+          <p className="mt-0.5 text-sm text-slate-900">{item.question}</p>
+        )}
         {details.length > 0 && <p className="text-xs text-slate-500">{details.join(" · ")}</p>}
       </div>
     </li>

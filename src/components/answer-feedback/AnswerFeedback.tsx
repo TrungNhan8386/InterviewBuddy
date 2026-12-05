@@ -33,6 +33,9 @@ type Props = {
   onCancel: () => void;
   // UC-08 AF3 / UC-10. Not ready until Build 2, so the button is shown disabled when missing.
   onPracticeSimilar?: () => void;
+  // Opened from the Report timeline (UC-09 step 7, SCRUM-226): one button that goes back to the
+  // report replaces the interview buttons (Back to Question, Practice Similar, Continue Interview).
+  returnAction?: { label: string; onClick: () => void };
 };
 
 function List({ title, items, empty, tone }: { title: string; items: string[]; empty: string; tone: "good" | "fix" }) {
@@ -170,6 +173,12 @@ export default function AnswerFeedback(props: Props) {
 
       <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{text.notice}</p>
 
+      {props.returnAction ? (
+        <div className="flex justify-end">
+          <Button onClick={props.returnAction.onClick}>{props.returnAction.label}</Button>
+        </div>
+      ) : (
+      <>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <Button variant="secondary" onClick={props.onBack}>
           {text.backToQuestion}
@@ -189,6 +198,8 @@ export default function AnswerFeedback(props: Props) {
         <p id="practice-soon" className="text-right text-xs text-slate-500">
           {text.practiceSoon}
         </p>
+      )}
+      </>
       )}
     </Card>
   );
