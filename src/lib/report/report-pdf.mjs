@@ -2,7 +2,9 @@
 // Input: the ReportResponse of GET /api/report/{sessionId}; output: PDF bytes.
 // Pure function (the font bytes are passed in), so it is unit-tested without a server.
 // The font is Geist (the app's own font, SIL Open Font License), which has every
-// Vietnamese letter. W9: layout polish and the Export button on the Report page (Tài).
+// Vietnamese letter. SCRUM-253: text is normalized to NFC first, because pdf-lib draws a
+// combining accent as a separate glyph (AI text in NFD showed "tra`lơ`i"); emoji are dropped;
+// pages after the first repeat a short header.
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb } from 'pdf-lib';
 
@@ -80,8 +82,12 @@ export async function renderReportPdf(report, { fontBytes, now = () => new Date(
   doc.registerFontkit(fontkit);
   const font = await doc.embedFont(fontBytes, { subset: true });
   const glyphs = fontkit.create(fontBytes);
-  // Characters the font cannot draw (emoji, other scripts) become "?" instead of failing.
-  const clean = (text) => [...String(text ?? '').replace(/\s+/gu, ' ').trim()]
+  // NFC: Vietnamese letters as single precomposed characters (pdf-lib does not place combining
+  // marks). Emoji and their joiners are dropped; other characters the font cannot draw
+  // (other scripts) become "?" instead of failing.
+  const clean = (text) => [...String(text ?? '').normalize('NFC')
+    .replace(/\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\p{Join_Control}\p{Variation_Selector}]+/gu, '')
+    .replace(/\s+/gu, ' ').trim()]
     .map((ch) => (glyphs.hasGlyphForCodePoint(ch.codePointAt(0)) ? ch : '?')).join('');
 
   doc.setTitle(`${t.app} – ${t.title}`);
@@ -92,7 +98,17 @@ export async function renderReportPdf(report, { fontBytes, now = () => new Date(
 
   let page;
   let y;
-  const newPage = () => { page = doc.addPage(A4); y = A4[1] - MARGIN; };
+  const runningHeader = clean(`${t.app} · ${t.title} · ${dateText(report.overview?.startedAt)}`);
+  const newPage = () => {
+    const first = !page;
+    page = doc.addPage(A4);
+    y = A4[1] - MARGIN;
+    if (first) return;
+    page.drawText(runningHeader, { x: MARGIN, y: y - 8, size: 8, font, color: MUTED });
+    y -= 14;
+    page.drawLine({ start: { x: MARGIN, y }, end: { x: MARGIN + WIDTH, y }, thickness: 0.6, color: RULE });
+    y -= 10;
+  };
   const ensure = (height) => { if (y - height < MARGIN + 24) newPage(); };
   const wrap = (text, size, width = WIDTH) => {
     const lines = [];
@@ -142,13 +158,14 @@ export async function renderReportPdf(report, { fontBytes, now = () => new Date(
   page.drawText(clean(t.title), { x: MARGIN, y: y - 22, size: 22, font, color: INK });
   y -= 32;
   const s = report.settings ?? {};
+  // One short line that never breaks inside a field, then the position on its own line.
   const facts = [
     `${t.type[s.type] ?? s.type ?? '–'} · ${t.difficulty[s.difficulty] ?? s.difficulty ?? '–'}`,
-    s.targetPosition ? `${t.position}: ${s.targetPosition}` : null,
     `${t.date}: ${dateText(report.overview?.startedAt)}`,
     `${t.duration}: ${clock(report.overview?.durationSeconds)} (${s.durationMinutes ?? '–'} ${t.minutes})`,
-  ].filter(Boolean).join('   |   ');
+  ].join('   |   ');
   text(facts, { size: 9.5, color: MUTED });
+  if (s.targetPosition) text(`${t.position}: ${s.targetPosition}`, { size: 9.5, color: MUTED });
 
   // Overview
   const o = report.overview ?? {};
@@ -156,7 +173,7 @@ export async function renderReportPdf(report, { fontBytes, now = () => new Date(
   ensure(60);
   page.drawText(`${score(o.overallScore)}`, { x: MARGIN, y: y - 36, size: 36, font, color: ACCENT });
   const big = font.widthOfTextAtSize(`${score(o.overallScore)}`, 36);
-  page.drawText('/10', { x: MARGIN + big + 4, y: y - 36, size: 14, font, color: MUTED });
+  page.drawText(`/${o.scale ?? 10}`, { x: MARGIN + big + 4, y: y - 36, size: 14, font, color: MUTED });
   const col = MARGIN + 150;
   page.drawText(clean(t.overall), { x: col, y: y - 12, size: 10, font, color: MUTED });
   const trend = o.trend

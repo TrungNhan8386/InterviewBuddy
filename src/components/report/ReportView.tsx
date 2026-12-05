@@ -4,6 +4,8 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import PracticeQuestions from "@/components/practice/PracticeQuestions";
+import ShareReport from "@/components/report/ShareReport";
+import { USE_MOCK } from "@/lib/interview-chat/client";
 import { REPORT_TEXT } from "@/lib/report-view/text";
 import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/report-view/types";
 
@@ -12,7 +14,7 @@ import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/
 // (strengths / improvements), speaking indicators and the session timeline.
 // W8: the page loads GET /api/report/{sessionId} and passes onRetrySummary (?retry=summary).
 // W9 (SCRUM-249): Export PDF downloads the report through onExportPdf (UC-14); without it (sample page) the button
-// stays disabled. Share is a placeholder until UC-15.
+// stays disabled. Share opens the UC-15 dialog (Nhân, SCRUM-251/252).
 
 type Props = {
   report: ReportResponse;
@@ -119,9 +121,13 @@ export default function ReportView({ report, onRetrySummary, onExportPdf, export
           >
             {exportingPdf ? t.exportingPdf : t.exportPdf}
           </Button>
-          <Button variant="secondary" disabled title={t.soon}>
-            {t.share}
-          </Button>
+          <ShareReport
+            sessionId={report.sessionId}
+            language={report.settings.language}
+            label={t.share}
+            disabled={USE_MOCK}
+            disabledTitle={t.soon}
+          />
         </div>
       </div>
 
