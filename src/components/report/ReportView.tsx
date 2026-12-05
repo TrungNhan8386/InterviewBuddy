@@ -4,6 +4,8 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import PracticeQuestions from "@/components/practice/PracticeQuestions";
+import ShareReport from "@/components/report/ShareReport";
+import { USE_MOCK } from "@/lib/interview-chat/client";
 import { REPORT_STATE_TEXT, REPORT_TEXT } from "@/lib/report-view/text";
 import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/report-view/types";
 
@@ -11,7 +13,7 @@ import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/
 // Sections follow the UI Design document: overview cards, score by criterion, summary
 // (strengths / improvements), speaking indicators and the session timeline.
 // W8: the page loads GET /api/report/{sessionId} and passes onRetrySummary (?retry=summary).
-// Export PDF and Share are placeholders until Week 9 (UC-14, UC-15).
+// Export PDF is a placeholder until UC-14. Share opens the UC-15 dialog (Nhân, SCRUM-251/252).
 // SCRUM-226: with answerHref, an answered timeline row links to the saved feedback of that answer
 // (UC-09 step 7); unanswered rows, and the sample reports (?demo=…), stay plain text.
 
@@ -113,9 +115,13 @@ export default function ReportView({ report, onRetrySummary, answerHref }: Props
           <Button variant="secondary" disabled title={t.soon}>
             {t.exportPdf}
           </Button>
-          <Button variant="secondary" disabled title={t.soon}>
-            {t.share}
-          </Button>
+          <ShareReport
+            sessionId={report.sessionId}
+            language={report.settings.language}
+            label={t.share}
+            disabled={USE_MOCK}
+            disabledTitle={t.soon}
+          />
         </div>
       </div>
 
