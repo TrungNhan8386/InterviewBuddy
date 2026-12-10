@@ -4,6 +4,10 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import PracticeQuestions from "@/components/practice/PracticeQuestions";
+import BookmarkButton from "@/components/bookmark/BookmarkButton";
+import { BOOKMARK_TEXT } from "@/lib/history/bookmark-text";
+import { HISTORY_MOCK } from "@/lib/history/client";
+import type { BookmarkControls } from "@/lib/history/use-bookmarks";
 import ShareReport from "@/components/report/ShareReport";
 import { USE_MOCK } from "@/lib/interview-chat/client";
 import { REPORT_STATE_TEXT, REPORT_TEXT } from "@/lib/report-view/text";
@@ -18,12 +22,18 @@ import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/
 // SCRUM-226: with answerHref, an answered timeline row links to the saved feedback of that answer
 // (UC-09 step 7); unanswered rows, and the sample reports (?demo=…), stay plain text.
 
+// W9 (Khang, SCRUM-239/240): `bookmarks` adds the bookmark icon to each timeline question (UC-12);
+// `shared` is the read-only page for a mentor (UC-16): no links into the app, no buttons that
+// change data, no practice questions.
+
 type Props = {
   report: ReportResponse;
   onRetrySummary?: () => void;
   onExportPdf?: () => void;
   exportingPdf?: boolean;
   answerHref?: (answerId: string) => string;
+  bookmarks?: BookmarkControls;
+  shared?: boolean;
 };
 
 const CRITERIA: ReportCriterion[] = ["content", "structure", "clarity", "confidence"];
@@ -79,7 +89,15 @@ function ScoreRing({ score, scale }: { score: number; scale: number }) {
   );
 }
 
-export default function ReportView({ report, onRetrySummary, onExportPdf, exportingPdf = false, answerHref }: Props) {
+export default function ReportView({
+  report,
+  onRetrySummary,
+  onExportPdf,
+  exportingPdf = false,
+  answerHref,
+  bookmarks,
+  shared = false,
+}: Props) {
   const t = REPORT_TEXT[report.settings.language];
   const { overview, speaking, summary } = report;
   const criteria = CRITERIA.filter((c) => c !== "structure" || report.structureApplies);
@@ -108,12 +126,15 @@ export default function ReportView({ report, onRetrySummary, onExportPdf, export
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <Link href="/dashboard" className="text-sm font-medium text-indigo-700 hover:underline">
-            ← {t.back}
-          </Link>
+          {!shared && (
+            <Link href="/dashboard" className="text-sm font-medium text-indigo-700 hover:underline">
+              ← {t.back}
+            </Link>
+          )}
           <h1 className="mt-1 text-2xl font-bold text-slate-900">{t.title}</h1>
           <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
         </div>
+        {!shared && (
         <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
@@ -132,6 +153,7 @@ export default function ReportView({ report, onRetrySummary, onExportPdf, export
             disabledTitle={t.soon}
           />
         </div>
+        )}
       </div>
 
       {/* Overview cards */}
@@ -232,9 +254,11 @@ export default function ReportView({ report, onRetrySummary, onExportPdf, export
             <div className="mt-3 space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
               <p>{t.summaryUnavailable}</p>
               {summary.errorCode && t.summaryErrors[summary.errorCode] && <p>{t.summaryErrors[summary.errorCode]}</p>}
-              <Button variant="secondary" onClick={onRetrySummary} disabled={!onRetrySummary}>
-                {t.retry}
-              </Button>
+              {!shared && (
+                <Button variant="secondary" onClick={onRetrySummary} disabled={!onRetrySummary}>
+                  {t.retry}
+                </Button>
+              )}
             </div>
           )}
         </Card>
@@ -286,7 +310,10 @@ export default function ReportView({ report, onRetrySummary, onExportPdf, export
       <Card>
         <h2 className="text-base font-semibold">{t.timelineTitle}</h2>
         <ol className="mt-4 space-y-0">
-          {report.timeline.map((item, index) => (
+          {report.timeline.map((item, index) => {
+            // Sample report (mock mode) has no question ids: use the position so the icon can be tried.
+            const questionId = item.questionId ?? (HISTORY_MOCK ? `mock-q-${item.position}` : null);
+            return (
             <TimelineRow
               key={item.position}
               item={item}
@@ -294,29 +321,57 @@ export default function ReportView({ report, onRetrySummary, onExportPdf, export
               t={t}
               href={item.answered && item.answerId && answerHref ? answerHref(item.answerId) : null}
               linkText={REPORT_STATE_TEXT[report.settings.language]}
+              bookmark={!shared && bookmarks?.ready && questionId ? {
+                on: bookmarks.isBookmarked(questionId),
+                busy: bookmarks.isBusy(questionId),
+                labels: BOOKMARK_TEXT[report.settings.language],
+                toggle: () => void bookmarks.toggle(questionId, {
+                  sessionId: report.sessionId,
+                  question: item.question,
+                  type: report.settings.type,
+                  targetPosition: report.settings.targetPosition,
+                  sessionStartedAt: report.overview.startedAt ?? undefined,
+                  hasReport: true,
+                }),
+              } : null}
             />
-          ))}
+            );
+          })}
         </ol>
+        {!shared && bookmarks?.ready && (bookmarks.error === "save" || bookmarks.saved) && (
+          <p
+            className={`mt-3 rounded-lg px-3 py-2 text-sm ${bookmarks.error === "save" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}
+            role={bookmarks.error === "save" ? "alert" : "status"}
+          >
+            {bookmarks.error === "save"
+              ? BOOKMARK_TEXT[report.settings.language].saveError
+              : BOOKMARK_TEXT[report.settings.language][bookmarks.saved === "added" ? "added" : "removed"]}
+          </p>
+        )}
       </Card>
 
-      {/* Targeted practice questions (UC-10). Owner: Khang, SCRUM-203/204. */}
-      <PracticeQuestions sessionId={report.sessionId} language={report.settings.language} />
+      {/* Targeted practice questions (UC-10). Owner: Khang, SCRUM-203/204. Not on the shared page (UC-16). */}
+      {!shared && <PracticeQuestions sessionId={report.sessionId} language={report.settings.language} />}
 
       <p className="text-xs text-slate-500">{t.aiNotice}</p>
     </div>
   );
 }
 
+type RowBookmark = { on: boolean; busy: boolean; labels: { add: string; remove: string }; toggle: () => void };
+
 function TimelineRow({
   item,
   last,
   t,
+  bookmark,
   href,
   linkText,
 }: {
   item: ReportTimelineItem;
   last: boolean;
   t: (typeof REPORT_TEXT)["vi"];
+  bookmark: RowBookmark | null;
   href: string | null;
   linkText: (typeof REPORT_STATE_TEXT)["vi"];
 }) {
@@ -363,6 +418,11 @@ function TimelineRow({
         )}
         {details.length > 0 && <p className="text-xs text-slate-500">{details.join(" · ")}</p>}
       </div>
+      {bookmark && (
+        <div className="-my-2 -mr-2">
+          <BookmarkButton bookmarked={bookmark.on} busy={bookmark.busy} labels={bookmark.labels} onToggle={bookmark.toggle} />
+        </div>
+      )}
     </li>
   );
 }

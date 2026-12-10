@@ -10,6 +10,7 @@ import { ReportLoadError, loadReport, type ReportLoadErrorCode } from "@/lib/rep
 import { mockReport } from "@/lib/report-view/mock";
 import { fetchReportPdf, saveBlob } from "@/lib/report-view/pdf";
 import { REPORT_STATE_TEXT } from "@/lib/report-view/text";
+import { useBookmarks } from "@/lib/history/use-bookmarks";
 import type { ReportResponse } from "@/lib/report-view/types";
 
 // Loads the report of one session and shows it (UC-09). Owner: Tài. Jira: SCRUM-198.
@@ -39,6 +40,8 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
   const [errorLanguage, setErrorLanguage] = useState<"vi" | "en">("vi");
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<ReportLoadErrorCode | null>(null);
+  // UC-12 (Khang, SCRUM-239): bookmark icons in the timeline, shown once the bookmark API is deployed.
+  const bookmarks = useBookmarks();
 
   useEffect(() => {
     if (USE_MOCK) return;
@@ -151,6 +154,7 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
         onExportPdf={USE_MOCK ? undefined : () => void exportPdf()}
         exportingPdf={exportingPdf}
         answerHref={(answerId) => `/reports/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}`}
+        bookmarks={bookmarks}
       />
     </div>
   );
