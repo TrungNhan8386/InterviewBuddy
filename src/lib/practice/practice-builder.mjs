@@ -2,6 +2,7 @@
 // build the bounded AI input and validate the AI output. Pure functions; no
 // Next.js, Supabase or network. Contract: docs/api/PRACTICE_API_v1.md
 import practicePrompt from '../../config/prompts/practice.json' with { type: 'json' };
+import similarPrompt from '../../config/prompts/practice-similar.json' with { type: 'json' };
 
 export const PRACTICE_CRITERIA = ['content', 'structure', 'clarity', 'confidence'];
 export const PRACTICE_LIMITS = { focus: 2, minPerCriterion: 3, maxPerCriterion: 5, question: 300, tip: 160, note: 200, asked: 24 };
@@ -185,4 +186,72 @@ export function toPracticeResponse(sessionId, rows, extra = {}) {
     groups,
     ...extra,
   };
+}
+
+// ---------------------------------------------------------------------------
+// "Practice Similar Question" from the feedback of one answer
+// (UC-08 AF3 / UC-10 AF7, SCRUM-261 BUG-08). One question, one AI call.
+// ---------------------------------------------------------------------------
+
+export const SIMILAR_PROMPT_CONFIG = checkedPrompt(similarPrompt);
+export const SIMILAR_PROMPT_VERSION = SIMILAR_PROMPT_CONFIG.version;
+
+export function similarPromptText(language) {
+  return [...SIMILAR_PROMPT_CONFIG.system, ...SIMILAR_PROMPT_CONFIG.languageRules[language === 'en' ? 'en' : 'vi']].join('\n');
+}
+
+const FEEDBACK_SCORE = { content: 'content_score', structure: 'structure_score', clarity: 'clarity_score', confidence: 'confidence_score' };
+
+/**
+ * The weakest scored criterion of ONE answer (UC-10 AF7): the lowest score among
+ * the criteria scored for it, ties in the fixed order of UC-10 step 2.
+ * `structure_score` is null outside behavioral interviews and is skipped.
+ * Returns null when the feedback has no score.
+ */
+export function pickWeakestOfAnswer(feedback) {
+  if (!feedback || typeof feedback !== 'object') return null;
+  const scored = PRACTICE_CRITERIA
+    .map((criterion, order) => ({ criterion, score: feedback[FEEDBACK_SCORE[criterion]], order }))
+    .map((c) => ({ ...c, score: c.score == null ? null : Number(c.score) }))
+    .filter((c) => typeof c.score === 'number' && Number.isFinite(c.score));
+  if (!scored.length) return null;
+  const [weakest] = scored.sort((a, b) => a.score - b.score || a.order - b.order);
+  return { criterion: weakest.criterion, score: Math.round(weakest.score * 10) / 10 };
+}
+
+/** Compact input for the similar-question prompt. No CV, JD, answer text or account data. */
+export function buildSimilarInput(session, question, focus, feedback, askedQuestions = []) {
+  return {
+    language: session.language === 'en' ? 'en' : 'vi',
+    interviewType: session.round_type,
+    difficulty: session.difficulty,
+    targetPosition: clip(session.target_position, 120),
+    originalQuestion: clip(question.content, 300),
+    focus: { criterion: focus.criterion, score: focus.score },
+    improvementNotes: (Array.isArray(feedback?.improvements) ? feedback.improvements : [])
+      .slice(0, 4).map((note) => clip(note, PRACTICE_LIMITS.note)),
+    askedQuestions: askedQuestions.slice(0, PRACTICE_LIMITS.asked).map((q) => clip(q, 300)),
+  };
+}
+
+export const SIMILAR_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    question: { type: 'string', description: 'One interview question, at most 300 characters.' },
+    tip: { type: 'string', description: 'What a strong answer shows, at most 160 characters.' },
+  },
+  required: ['question', 'tip'],
+};
+
+/** { question, tip } or null. A repeat of the original or of an asked question is invalid. */
+export function validateSimilarOutput(value, askedQuestions = []) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.question !== 'string') return null;
+  if (Object.keys(value).some((k) => k !== 'question' && k !== 'tip')) return null;
+  const question = value.question.replace(/\s+/gu, ' ').trim();
+  const tip = typeof value.tip === 'string' ? value.tip.replace(/\s+/gu, ' ').trim() : '';
+  if (!question || question.length > PRACTICE_LIMITS.question || tip.length > PRACTICE_LIMITS.tip) return null;
+  const key = normalized(question);
+  if (askedQuestions.some((q) => normalized(String(q)) === key)) return null;
+  return { question, tip: tip || null };
 }

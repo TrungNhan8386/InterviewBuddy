@@ -1,3 +1,4 @@
+import type { ReportLoadErrorCode } from "./client";
 import type { ReportCriterion, ReportResponse, ReportSummaryErrorCode } from "./types";
 
 // UI text of the Report page, in the language of the interview session (like the chat page).
@@ -6,6 +7,7 @@ type ReportText = {
   title: string;
   back: string;
   exportPdf: string;
+  exportingPdf: string;
   share: string;
   soon: string;
   types: Record<ReportResponse["settings"]["type"], string>;
@@ -56,6 +58,7 @@ export const REPORT_TEXT: Record<"vi" | "en", ReportText> = {
     title: "Báo cáo kết quả phỏng vấn",
     back: "Về Dashboard",
     exportPdf: "Xuất PDF",
+    exportingPdf: "Đang tạo PDF…",
     share: "Chia sẻ báo cáo",
     soon: "Sắp có",
     types: { hr: "Phỏng vấn HR", technical: "Phỏng vấn kỹ thuật", behavioral: "Phỏng vấn hành vi" },
@@ -114,6 +117,7 @@ export const REPORT_TEXT: Record<"vi" | "en", ReportText> = {
     title: "Interview results report",
     back: "Back to Dashboard",
     exportPdf: "Export PDF",
+    exportingPdf: "Creating PDF…",
     share: "Share report",
     soon: "Coming soon",
     types: { hr: "HR interview", technical: "Technical interview", behavioral: "Behavioral interview" },
@@ -178,6 +182,8 @@ type StateText = {
   retrying: string;
   retryFailed: string;
   retry: string;
+  // Export PDF failed (UC-14, SCRUM-249): the report stays on the screen.
+  pdfFailed: Record<ReportLoadErrorCode, string>;
   toDashboard: string;
   toLogin: string;
   toInterview: string;
@@ -205,6 +211,15 @@ export const REPORT_STATE_TEXT: Record<"vi" | "en", StateText> = {
     retrying: "Đang thử lại phần tóm tắt…",
     retryFailed: "Chưa thử lại được phần tóm tắt. Các điểm số bên dưới vẫn đúng. Hãy thử lại sau.",
     retry: "Thử lại",
+    pdfFailed: {
+      UNAUTHORIZED: "Bạn chưa đăng nhập, nên chưa xuất được PDF. Hãy đăng nhập lại.",
+      NOT_FOUND: "Không tìm thấy báo cáo để xuất PDF.",
+      SESSION_NOT_COMPLETED: "Buổi phỏng vấn chưa kết thúc, nên chưa xuất được PDF.",
+      NO_SCORED_ANSWERS: "Chưa có câu trả lời nào được chấm điểm, nên chưa xuất được PDF. Hãy thử lại sau.",
+      SERVER_ERROR: "Chưa tạo được PDF. Báo cáo trên màn hình không bị ảnh hưởng, hãy thử lại.",
+      NETWORK: "Không kết nối được máy chủ để tạo PDF. Kiểm tra mạng rồi thử lại.",
+      INVALID_RESPONSE: "Tệp PDF nhận về không hợp lệ. Hãy thử lại.",
+    },
     toDashboard: "Về Dashboard",
     toLogin: "Đăng nhập",
     toInterview: "Quay lại buổi phỏng vấn",
@@ -234,6 +249,15 @@ export const REPORT_STATE_TEXT: Record<"vi" | "en", StateText> = {
     retrying: "Trying the summary again…",
     retryFailed: "The summary could not be created again. The scores below are still correct. Please try later.",
     retry: "Try again",
+    pdfFailed: {
+      UNAUTHORIZED: "You are not logged in, so the PDF could not be exported. Please log in again.",
+      NOT_FOUND: "The report to export was not found.",
+      SESSION_NOT_COMPLETED: "The interview has not ended, so the PDF could not be exported.",
+      NO_SCORED_ANSWERS: "No answer has been scored yet, so the PDF could not be exported. Please try later.",
+      SERVER_ERROR: "The PDF could not be created. The report on the screen is not affected; please try again.",
+      NETWORK: "Could not reach the server to create the PDF. Check your connection and try again.",
+      INVALID_RESPONSE: "The PDF file received is not valid. Please try again.",
+    },
     toDashboard: "Back to Dashboard",
     toLogin: "Log in",
     toInterview: "Back to the interview",

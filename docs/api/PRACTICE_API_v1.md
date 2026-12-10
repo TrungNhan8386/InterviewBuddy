@@ -86,6 +86,34 @@ A practice session (SCRUM-205):
 
 No AI call happens in this route. Each answer is still scored by `/api/evaluate-answer` (UC-08).
 
+## 3b. POST /api/practice/similar – "Practice Similar Question" (UC-08 AF3 / UC-10 AF7)
+
+Button on the Answer Feedback screen during an interview (SCRUM-261, test case UC08-05, BUG-08 of Build 2).
+
+```http
+POST /api/practice/similar
+Content-Type: application/json
+
+{ "answerId": "uuid of the scored answer" }
+```
+
+1. Reads the answer, its question and its feedback scores (RLS: only own answers).
+2. If a similar question was already saved for this answer, it is reused (no AI call).
+3. Otherwise picks the weakest scored criterion of this answer (STAR skipped when not scored; ties: content → structure → clarity → confidence), uses **1 AI call** for ONE similar question + tip in the interview language, and saves it in `practice_questions` with `source_answer_id`.
+4. Opens it like "Practice this question": a `single` practice session (no follow-up, no time limit, no report).
+
+Response `201` (new) / `200` (an open practice for this answer is reopened):
+
+```json
+{ "sessionId": "uuid of the practice session", "practiceQuestionId": "uuid", "resumed": false }
+```
+
+The page opens `/interview/{sessionId}`. `GET /api/interview/{id}` returns `practice.returnTo = "feedback"` for such a session, so the chat page shows "Back to feedback and continue the interview" (link to `/interview/{original id}`), which shows the same feedback again (UC-06 AF8). The original interview, answer and feedback are never changed. The similar question is **not** part of the report set (`GET/POST /api/practice/generate` and `mode: "all"` ignore it).
+
+Errors: same codes as section 4. `NOT_FOUND` = not your answer; `NOT_ENOUGH_SCORES` = the answer has no score yet. `AI_DAILY_LIMIT` → the page disables the button (no immediate retry).
+
+Database: migration `20261202000000_practice_similar.sql` (column `source_answer_id`, partial unique indexes, `start_practice_session(id, 'all')` only goes through the report set). Prompt: `src/config/prompts/practice-similar.json`.
+
 ## 4. Errors
 
 Body: `{ "error": { "code", "message", "resetAt"? } }`.
@@ -109,7 +137,7 @@ On every error nothing is saved and the rest of the report stays usable (UC-10 p
 ## 5. Testing
 
 ```bash
-npm test                         # tests/practice.test.mjs (9) + tests/practice-session.test.mjs (4), SQL on PGlite
+npm test                         # tests/practice.test.mjs, practice-session.test.mjs, practice-similar.test.mjs (SQL on PGlite)
 NEXT_PUBLIC_PRACTICE_MODE=mock   # in .env.local: sample questions on /reports/{id}, no Gemini, no database
 # sample states: /reports/{id}?practice=strong | error | limit | few
 ```
@@ -122,3 +150,4 @@ Environment: optional `GEMINI_PRACTICE_MODEL` (empty = `GEMINI_MODEL`). No new s
 | --- | --- | --- |
 | v1 | 24/11/2026 | First version (SCRUM-178, SCRUM-203, SCRUM-204) |
 | v1.1 | 27/11/2026 | `mode` single/all; practice sessions follow the saved questions, no time limit, no report (SCRUM-205, UC10-02/03) |
+| v1.2 | 02/12/2026 | `POST /api/practice/similar` for "Practice Similar Question" (SCRUM-261, BUG-08); `practice.returnTo` on the session |
