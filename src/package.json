@@ -8,7 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs",
+    "test": "npm run test:all",
+    "test:unit": "vitest run --coverage",
+    "test:system": "node --env-file-if-exists=.env.test scripts/run-system-tests.mjs",
+    "test:report": "node scripts/build-report.mjs",
+    "test:all": "node scripts/test-all.mjs",
+    "test:node": "node --test tests/*.test.mjs",
     "api:standalone": "node --env-file-if-exists=.env.local server.mjs",
     "verify:offline": "node scripts/verify-offline.mjs",
     "verify:live": "node --env-file-if-exists=.env.local scripts/verify-live.mjs",
@@ -40,12 +45,17 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.14",
     "@tailwindcss/turbopack": "^4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-istanbul": "^4.1.12",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

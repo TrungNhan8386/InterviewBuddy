@@ -1,0 +1,77 @@
+{
+  "$comment": "Testing agents (Sprint 5 plan, decision 2). components are path prefixes under src/ inside the unit coverage scope of vitest.config.mts; legacyTests are the node:test files in tests/ that also test the agent. Owners extend their own entry (prompt, legacyTests).",
+  "agents": [
+    {
+      "id": "UA-01",
+      "name": "Interview Session",
+      "owner": "Nhân",
+      "components": ["lib/interview/", "app/api/interview/route.ts", "app/api/interview/[id]/"],
+      "testDir": "tests/unit/UA-01",
+      "prompt": "tests/agents/prompts/UA-01.md",
+      "legacyTests": ["tests/interview-session.test.mjs", "tests/session-persistence.test.mjs", "tests/session-persistence-db.test.mjs", "tests/interview-flow.test.mjs", "tests/interview-next.test.mjs", "tests/interviewer.test.mjs", "tests/interview-guardrails.test.mjs", "tests/interview-diversity.test.mjs", "tests/interview-diversity-integration.test.mjs", "tests/interview-stream-client.test.mjs", "tests/interview-stream-http.test.mjs", "tests/interview-stream-provider.test.mjs", "tests/interview-stream-quota.test.mjs", "tests/interview-stream-diagnostics.test.mjs", "tests/interview-prompt-latency.test.mjs"]
+    },
+    {
+      "id": "UA-02",
+      "name": "Report, PDF & Share",
+      "owner": "Nhân",
+      "components": ["lib/report/", "app/api/report/", "app/api/share/", "lib/shared-report/"],
+      "testDir": "tests/unit/UA-02",
+      "prompt": "tests/agents/prompts/UA-02.md",
+      "legacyTests": ["tests/report.test.mjs", "tests/report-pdf.test.mjs", "tests/report-share.test.mjs"]
+    },
+    {
+      "id": "UA-03",
+      "name": "History",
+      "owner": "Nhân",
+      "components": ["lib/history/", "app/api/history/", "app/api/bookmarks/"],
+      "testDir": "tests/unit/UA-03",
+      "prompt": "tests/agents/prompts/UA-03.md",
+      "legacyTests": ["tests/history-db.test.mjs"]
+    },
+    {
+      "id": "UA-04",
+      "name": "Settings, Data & Security",
+      "owner": "Nhân",
+      "components": ["lib/settings/", "app/api/settings/", "lib/supabase/", "app/api/health/", "app/auth/"],
+      "testDir": "tests/unit/UA-04",
+      "prompt": "tests/agents/prompts/UA-04.md",
+      "legacyTests": ["tests/settings-delete.test.mjs", "tests/week7-settings.test.mjs"]
+    },
+    {
+      "id": "UA-05",
+      "name": "Analysis & CV",
+      "owner": "Hưng",
+      "components": ["lib/analysis/", "app/api/analyze/", "app/api/analyze-fit/", "app/api/extract-cv/"],
+      "testDir": "tests/unit/UA-05",
+      "prompt": "tests/agents/prompts/UA-05.md",
+      "legacyTests": ["tests/analysis.test.mjs", "tests/analysis-fit.test.mjs", "tests/http.test.mjs", "tests/gemini.test.mjs"]
+    },
+    {
+      "id": "UA-06",
+      "name": "Interview Engine",
+      "owner": "Hưng",
+      "components": ["lib/ai/", "app/api/interview/next/", "config/"],
+      "testDir": "tests/unit/UA-06",
+      "prompt": "tests/agents/prompts/UA-06.md",
+      "legacyTests": ["tests/prompt-config.test.mjs", "tests/provider-quota.test.mjs"]
+    },
+    {
+      "id": "UA-07",
+      "name": "Answer Feedback",
+      "owner": "Hưng",
+      "components": ["lib/answer-feedback/", "lib/feedback/", "app/api/evaluate-answer/"],
+      "testDir": "tests/unit/UA-07",
+      "prompt": "tests/agents/prompts/UA-07.md",
+      "legacyTests": ["tests/feedback-contract.test.mjs", "tests/feedback-db.test.mjs", "tests/feedback-http.test.mjs", "tests/feedback-provider.test.mjs", "tests/feedback-service.test.mjs", "tests/feedback-transport.test.mjs"]
+    },
+    {
+      "id": "UA-08",
+      "name": "Practice & Planning",
+      "owner": "Hưng",
+      "components": ["lib/practice/", "lib/planning/", "lib/practice-plan/", "app/api/practice/", "app/api/practice-plan/"],
+      "testDir": "tests/unit/UA-08",
+      "prompt": "tests/agents/prompts/UA-08.md",
+      "legacyTests": ["tests/practice.test.mjs", "tests/practice-session.test.mjs", "tests/practice-similar.test.mjs", "tests/planning.test.mjs", "tests/planning-db.test.mjs", "tests/planning-flow-db.test.mjs", "tests/planning-http.test.mjs", "tests/planning-operations.test.mjs", "tests/planning-progress.test.mjs", "tests/planning-progress-db.test.mjs", "tests/planning-replan-service.test.mjs", "tests/planning-repository.test.mjs", "tests/planning-ui-adapter.test.mjs"]
+    }
+  ]
+}

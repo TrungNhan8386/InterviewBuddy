@@ -36,6 +36,26 @@ To check that the keys really work, open:
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript check without building |
 
+## Tests (PA5, Sprint 5)
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Same as `npm run test:all` |
+| `npm run test:all` | Unit tests, then system tests, then the reports. Every step runs even if one fails; the exit code is non-zero if any failed |
+| `npm run test:unit` | Vitest with Istanbul coverage: the old `tests/*.test.mjs` files and `tests/unit/UA-*` (database and AI are faked, no keys needed) |
+| `npm run test:system` | Cypress system tests (SCRUM-288). Needs `.env.test` (copy `.env.test.example`) |
+| `npm run test:report` | Builds the reports below from the last unit and system run |
+| `npm run test:node` | The old `tests/*.test.mjs` files with `node --test` (Node 22.9+) |
+
+Reports (git-ignored, written to `reports/`):
+
+- `reports/summary.md` – tests and coverage (statements, methods, branches) for unit and system, and per testing agent
+- `reports/agents.csv`, `reports/test-results.csv`, `reports/feature-map.csv` (scenarios named `UC-xx-Sn [Fx]: ...`)
+- `reports/unit/coverage/index.html` – line-by-line unit coverage; `reports/unit/junit.xml`, `reports/unit/results.json`
+- `reports/system/results.json` and `reports/system/coverage/` – written by Cypress
+
+Testing agents (UA-01 … UA-08) and the code each one covers are listed in `tests/agents/registry.json`. Unit coverage scope: `vitest.config.mts`. To see the statements an agent misses: `node scripts/build-report.mjs --files UA-03`.
+
 ## Folder layout
 
 ```
@@ -106,7 +126,7 @@ To change the schema, add a **new** migration file (`YYYYMMDDHHMMSS_short_name.s
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests for the analysis module (Node 22.9+) |
+| `npm run test:unit` | Unit tests, including the analysis module |
 | `npm run verify:offline` | End-to-end check with a fake Gemini transport |
 | `npm run verify:live` | Sends 5 sample pairs to the real Gemini API (uses quota) |
 | `npm run verify:secrets` | Checks no keys leaked into code, reports or Git changes |
