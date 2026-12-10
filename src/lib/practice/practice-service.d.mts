@@ -46,16 +46,31 @@ export interface PracticeRepository {
   saved(id: string): Promise<unknown[] | null>;
   insert(rows: unknown[]): Promise<unknown[] | null>;
   start(practiceQuestionId: string, mode?: PracticeMode): Promise<{ sessionId: string; resumed: boolean }>;
+  answer(answerId: string): Promise<unknown>;
+  similarFor(answerId: string): Promise<{ id: string } | null>;
+  insertSimilar(row: Record<string, unknown>): Promise<{ id: string } | null>;
+}
+
+/** 200/201 response of POST /api/practice/similar. */
+export interface SimilarPracticeResponse {
+  sessionId: string;
+  practiceQuestionId: string;
+  resumed: boolean;
 }
 
 export function createPracticeRepository(supabase: SupabaseClient): PracticeRepository;
 
 export function createPracticeService(deps: {
   repository: PracticeRepository;
-  provider: { model: string; generate(input: unknown, options?: { signal?: AbortSignal }): Promise<unknown> };
+  provider: {
+    model: string;
+    generate(input: unknown, options?: { signal?: AbortSignal }): Promise<unknown>;
+    similar(input: unknown, options?: { signal?: AbortSignal }): Promise<{ question: string; tip: string | null }>;
+  };
   consume: () => Promise<unknown>;
 }): {
   read(sessionId: string): Promise<PracticeResponse>;
   generate(sessionId: string, options?: { signal?: AbortSignal }): Promise<PracticeResponse>;
   start(practiceQuestionId: string, mode?: PracticeMode): Promise<{ sessionId: string; resumed: boolean }>;
+  similar(answerId: string, options?: { signal?: AbortSignal }): Promise<SimilarPracticeResponse>;
 };

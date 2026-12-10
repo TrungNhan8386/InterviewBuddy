@@ -31,8 +31,14 @@ type Props = {
   onRetry: () => void;
   onContinue: () => void;
   onCancel: () => void;
-  // UC-08 AF3 / UC-10. Not ready until Build 2, so the button is shown disabled when missing.
+  // UC-08 AF3 / UC-10 AF7 (SCRUM-261): "Practice Similar Question". Hidden when missing
+  // (for example inside a practice session).
   onPracticeSimilar?: () => void;
+  practiceBusy?: boolean;
+  // Shown under the buttons; the feedback stays on the screen (UC-10 AF7).
+  practiceError?: string | null;
+  // Daily AI limit reached: no immediate retry (UC-10 AF5).
+  practiceBlocked?: boolean;
 };
 
 function List({ title, items, empty, tone }: { title: string; items: string[]; empty: string; tone: "good" | "fix" }) {
@@ -177,20 +183,26 @@ export default function AnswerFeedback(props: Props) {
         <Button variant="secondary" onClick={props.onBack}>
           {text.backToQuestion}
         </Button>
-        <Button
-          variant="secondary"
-          onClick={props.onPracticeSimilar}
-          disabled={!props.onPracticeSimilar}
-          title={props.onPracticeSimilar ? undefined : text.practiceSoon}
-          aria-describedby={props.onPracticeSimilar ? undefined : "practice-soon"}
-        >
-          {text.practiceSimilar}
-        </Button>
+        {props.onPracticeSimilar && (
+          <Button
+            variant="secondary"
+            onClick={props.onPracticeSimilar}
+            disabled={props.practiceBusy || props.practiceBlocked}
+            aria-describedby={props.practiceError ? "practice-similar-error" : undefined}
+          >
+            {props.practiceBusy ? text.practiceOpening : text.practiceSimilar}
+          </Button>
+        )}
         {continueButton(text.continueInterview)}
       </div>
-      {!props.onPracticeSimilar && (
-        <p id="practice-soon" className="text-right text-xs text-slate-500">
-          {text.practiceSoon}
+      {props.practiceBusy && (
+        <p className="text-right text-xs text-slate-500" role="status">
+          {text.practiceOpeningHint}
+        </p>
+      )}
+      {props.practiceError && (
+        <p id="practice-similar-error" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+          {props.practiceError}
         </p>
       )}
     </Card>
