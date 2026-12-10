@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import { PlanLoadError } from "@/lib/practice-plan/client";
 import { PLAN_TEXT as T } from "@/lib/practice-plan/text";
 import type { PlanTask, PracticePlan } from "@/lib/practice-plan/types";
 
 // Screen: Practice Plan (UC-13). Owner: Tài. Jira: SCRUM-201 (skeleton with sample data).
-// Done checkboxes only change local state here. Later they are saved through the plan API (UC-13 AF1, SCRUM-248).
+// SCRUM-248: with `onToggle` a done checkbox is saved through the plan API and the list is replaced by the saved plan;
+// on failure the checkbox goes back and a message shows. Without it (?demo=…) the checkbox only changes local state.
 // SCRUM-247: with a `generator` the button creates a plan through the API (see PracticePlanLoader);
 // without one (?demo=…) it is the placeholder of the skeleton. Add to Calendar is a placeholder.
 
@@ -21,6 +23,10 @@ export type PlanGenerator = {
   needsGeneral: boolean;
   run: (interviewDate: string, general?: { targetPosition: string }) => void;
   cancelGeneral: () => void;
+  /** The busy state is a re-plan on page entry (not a Generate click). */
+  replanning: boolean;
+  /** Why the plan was just re-planned (shown as a note); null when it was not. */
+  notice: string | null;
 };
 
 type Props = {
@@ -31,6 +37,8 @@ type Props = {
   generator?: PlanGenerator;
   /** Show the "sample data" note; false for a plan that comes from the API. */
   sample?: boolean;
+  /** Saves one done flag; resolves with the plan as saved, rejects with a PlanLoadError. */
+  onToggle?: (taskId: string, done: boolean) => Promise<PracticePlan>;
 };
 
 function dayNumber(day: string) {
@@ -46,16 +54,40 @@ function weekday(day: string) {
   return new Intl.DateTimeFormat("vi-VN", { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 }
 
-export default function PracticePlanView({ today, plan, generator, sample = true }: Props) {
+export default function PracticePlanView({ today, plan, generator, sample = true, onToggle }: Props) {
   const [tasks, setTasks] = useState<PlanTask[]>(plan?.tasks ?? []);
   const [interviewDate, setInterviewDate] = useState(plan?.interviewDate ?? "");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState(false);
   const [position, setPosition] = useState("");
   const [positionError, setPositionError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<{ title: string; body: string } | null>(null);
 
-  function toggle(id: string) {
-    setTasks((current) => current.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
+  async function toggle(id: string) {
+    const target = tasks.find((item) => item.id === id);
+    if (!target) return;
+    if (!onToggle) {
+      setTasks((current) => current.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
+      return;
+    }
+    if (saving) return;
+    const next = !target.done;
+    setSaving(true);
+    setSaveError(null);
+    setTasks((current) => current.map((item) => (item.id === id ? { ...item, done: next } : item)));
+    try {
+      const saved = await onToggle(id, next);
+      setTasks(saved.tasks);
+    } catch (error) {
+      const code = error instanceof PlanLoadError ? error.code : "SERVER_ERROR";
+      // An uncertain write: show what the server really has. Otherwise put the checkbox back as it was.
+      if (error instanceof PlanLoadError && error.saved) setTasks(error.saved.tasks);
+      else setTasks((current) => current.map((item) => (item.id === id ? { ...item, done: target.done } : item)));
+      setSaveError(T.errors[code]);
+    } finally {
+      setSaving(false);
+    }
   }
 
   function generate() {
@@ -131,7 +163,7 @@ export default function PracticePlanView({ today, plan, generator, sample = true
         ) : null}
         {busy ? (
           <p role="status" className="mt-2 text-sm text-slate-600">
-            {T.generating}
+            {generator?.replanning ? T.replanning : T.generating}
           </p>
         ) : null}
         {generator?.error && !generator.needsGeneral ? (
@@ -210,6 +242,20 @@ export default function PracticePlanView({ today, plan, generator, sample = true
             </p>
           )}
 
+          {generator?.notice ? (
+            <p role="status" className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+              {generator.notice}
+            </p>
+          ) : null}
+          {saveError ? (
+            <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+              <p className="font-medium">{T.saveFailed}</p>
+              <p>
+                {saveError.title}. {saveError.body}
+              </p>
+            </div>
+          ) : null}
+
           <Card>
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium">{T.progress(doneCount, tasks.length)}</span>
@@ -242,7 +288,8 @@ export default function PracticePlanView({ today, plan, generator, sample = true
                   <input
                     type="checkbox"
                     checked={item.done}
-                    onChange={() => toggle(item.id)}
+                    onChange={() => void toggle(item.id)}
+                    disabled={saving || busy}
                     aria-label={T.markDone(item.task)}
                     className="mt-1 h-5 w-5 shrink-0 accent-indigo-600"
                   />
