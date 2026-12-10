@@ -10,14 +10,17 @@ import { HISTORY_MOCK } from "@/lib/history/client";
 import type { BookmarkControls } from "@/lib/history/use-bookmarks";
 import ShareReport from "@/components/report/ShareReport";
 import { USE_MOCK } from "@/lib/interview-chat/client";
-import { REPORT_TEXT } from "@/lib/report-view/text";
+import { REPORT_STATE_TEXT, REPORT_TEXT } from "@/lib/report-view/text";
 import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/report-view/types";
 
 // Screen 6 – Interview Results Report (UC-09). Owner: Tài. Jira: SCRUM-185 (skeleton with sample data).
 // Sections follow the UI Design document: overview cards, score by criterion, summary
 // (strengths / improvements), speaking indicators and the session timeline.
 // W8: the page loads GET /api/report/{sessionId} and passes onRetrySummary (?retry=summary).
-// Export PDF is a placeholder until UC-14. Share opens the UC-15 dialog (Nhân, SCRUM-251/252).
+// W9 (SCRUM-249): Export PDF downloads the report through onExportPdf (UC-14); without it (sample page) the button
+// stays disabled. Share opens the UC-15 dialog (Nhân, SCRUM-251/252).
+// SCRUM-226: with answerHref, an answered timeline row links to the saved feedback of that answer
+// (UC-09 step 7); unanswered rows, and the sample reports (?demo=…), stay plain text.
 
 // W9 (Khang, SCRUM-239/240): `bookmarks` adds the bookmark icon to each timeline question (UC-12);
 // `shared` is the read-only page for a mentor (UC-16): no links into the app, no buttons that
@@ -26,6 +29,9 @@ import type { ReportCriterion, ReportResponse, ReportTimelineItem } from "@/lib/
 type Props = {
   report: ReportResponse;
   onRetrySummary?: () => void;
+  onExportPdf?: () => void;
+  exportingPdf?: boolean;
+  answerHref?: (answerId: string) => string;
   bookmarks?: BookmarkControls;
   shared?: boolean;
 };
@@ -83,7 +89,15 @@ function ScoreRing({ score, scale }: { score: number; scale: number }) {
   );
 }
 
-export default function ReportView({ report, onRetrySummary, bookmarks, shared = false }: Props) {
+export default function ReportView({
+  report,
+  onRetrySummary,
+  onExportPdf,
+  exportingPdf = false,
+  answerHref,
+  bookmarks,
+  shared = false,
+}: Props) {
   const t = REPORT_TEXT[report.settings.language];
   const { overview, speaking, summary } = report;
   const criteria = CRITERIA.filter((c) => c !== "structure" || report.structureApplies);
@@ -122,8 +136,14 @@ export default function ReportView({ report, onRetrySummary, bookmarks, shared =
         </div>
         {!shared && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled title={t.soon}>
-            {t.exportPdf}
+          <Button
+            variant="secondary"
+            onClick={onExportPdf}
+            disabled={!onExportPdf || exportingPdf}
+            title={onExportPdf ? undefined : t.soon}
+            aria-busy={exportingPdf || undefined}
+          >
+            {exportingPdf ? t.exportingPdf : t.exportPdf}
           </Button>
           <ShareReport
             sessionId={report.sessionId}
@@ -299,6 +319,8 @@ export default function ReportView({ report, onRetrySummary, bookmarks, shared =
               item={item}
               last={index === report.timeline.length - 1}
               t={t}
+              href={item.answered && item.answerId && answerHref ? answerHref(item.answerId) : null}
+              linkText={REPORT_STATE_TEXT[report.settings.language]}
               bookmark={!shared && bookmarks?.ready && questionId ? {
                 on: bookmarks.isBookmarked(questionId),
                 busy: bookmarks.isBusy(questionId),
@@ -343,11 +365,15 @@ function TimelineRow({
   last,
   t,
   bookmark,
+  href,
+  linkText,
 }: {
   item: ReportTimelineItem;
   last: boolean;
   t: (typeof REPORT_TEXT)["vi"];
   bookmark: RowBookmark | null;
+  href: string | null;
+  linkText: (typeof REPORT_STATE_TEXT)["vi"];
 }) {
   const tone = scoreTone(item.score);
   const details = [
@@ -378,7 +404,18 @@ function TimelineRow({
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-sm text-slate-900">{item.question}</p>
+        {href ? (
+          <Link
+            href={href}
+            aria-label={`${linkText.openFeedback(item.position)}: ${item.question}`}
+            className="group mt-0.5 block rounded text-sm text-slate-900 hover:text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
+          >
+            <span className="underline-offset-2 group-hover:underline">{item.question}</span>
+            <span className="ml-2 whitespace-nowrap text-xs font-medium text-indigo-700">{linkText.viewFeedback} →</span>
+          </Link>
+        ) : (
+          <p className="mt-0.5 text-sm text-slate-900">{item.question}</p>
+        )}
         {details.length > 0 && <p className="text-xs text-slate-500">{details.join(" · ")}</p>}
       </div>
       {bookmark && (

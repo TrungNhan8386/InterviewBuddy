@@ -62,7 +62,12 @@ function store(id: string): MockStore {
   if (!s) {
     const language: InterviewLanguage = id.endsWith("en") ? "en" : "vi";
     const practice = id.includes("practice")
-      ? { mode: id.includes("all") ? ("all" as const) : ("single" as const), total: id.includes("all") ? 3 : 1, sourceSessionId: "demo" }
+      ? {
+          mode: id.includes("all") ? ("all" as const) : ("single" as const),
+          total: id.includes("all") ? 3 : 1,
+          sourceSessionId: "demo",
+          returnTo: id.includes("similar") ? ("feedback" as const) : ("report" as const),
+        }
       : null;
     s = {
       failNext: false,
