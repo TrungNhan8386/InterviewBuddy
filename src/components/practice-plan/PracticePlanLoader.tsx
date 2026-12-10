@@ -36,6 +36,10 @@ const codeOf = (error: unknown): PlanErrorCode => (error instanceof PlanLoadErro
 // After these errors the server may still have saved the plan: read it before the user tries again.
 const READ_AGAIN: ReadonlySet<PlanErrorCode> = new Set(["SERVER_ERROR", "LEASE_LOST", "GENERATION_IN_PROGRESS"]);
 
+function noticeFor(reasons: ReplanReason[]) {
+  return reasons.length ? reasons.map((r) => T.replanned[r]).join(" ") : T.replanned.other;
+}
+
 export default function PracticePlanLoader({ today }: { today: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -55,6 +59,28 @@ export default function PracticePlanLoader({ today }: { today: string }) {
   }, []);
 
   useEffect(() => {
+    // The status read never calls the AI and its failure is ignored: the plan on screen stays usable.
+    async function checkReplan() {
+      let started = false;
+      try {
+        const status = await loadReplanStatus();
+        if (!mounted.current || !status.needed) return;
+        started = true;
+        setReplanning(true);
+        const { plan, reasons } = await replanPlan();
+        if (!mounted.current) return;
+        setNotice(noticeFor(reasons.length ? reasons : status.reasons));
+        setState((current) => ({ status: "ready", plan, version: current.status === "ready" ? current.version + 1 : 1 }));
+      } catch (e) {
+        if (!mounted.current) return;
+        const code = codeOf(e);
+        // The status read failing is not worth a message; a failed re-plan is.
+        if (started) setError(code);
+      } finally {
+        if (mounted.current) setReplanning(false);
+      }
+    }
+
     const controller = new AbortController();
     loadPlan({ signal: controller.signal })
       .then((plan) => {
@@ -70,32 +96,6 @@ export default function PracticePlanLoader({ today }: { today: string }) {
       });
     return () => controller.abort();
   }, [attempt]);
-
-  function noticeFor(reasons: ReplanReason[]) {
-    return reasons.length ? reasons.map((r) => T.replanned[r]).join(" ") : T.replanned.other;
-  }
-
-  // The status read never calls the AI and its failure is ignored: the plan on screen stays usable.
-  async function checkReplan() {
-    let started = false;
-    try {
-      const status = await loadReplanStatus();
-      if (!mounted.current || !status.needed) return;
-      started = true;
-      setReplanning(true);
-      const { plan, reasons } = await replanPlan();
-      if (!mounted.current) return;
-      setNotice(noticeFor(reasons.length ? reasons : status.reasons));
-      setState((current) => ({ status: "ready", plan, version: current.status === "ready" ? current.version + 1 : 1 }));
-    } catch (e) {
-      if (!mounted.current) return;
-      const code = codeOf(e);
-      // The status read failing is not worth a message; a failed re-plan is.
-      if (started) setError(code);
-    } finally {
-      if (mounted.current) setReplanning(false);
-    }
-  }
 
   function reload() {
     setState({ status: "loading" });
