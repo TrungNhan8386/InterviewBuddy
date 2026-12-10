@@ -39,6 +39,9 @@ type Props = {
   practiceError?: string | null;
   // Daily AI limit reached: no immediate retry (UC-10 AF5).
   practiceBlocked?: boolean;
+  // Opened from the Report timeline (UC-09 step 7, SCRUM-226): one button that goes back to the
+  // report replaces the interview buttons (Back to Question, Practice Similar, Continue Interview).
+  returnAction?: { label: string; onClick: () => void };
 };
 
 function List({ title, items, empty, tone }: { title: string; items: string[]; empty: string; tone: "good" | "fix" }) {
@@ -179,6 +182,12 @@ export default function AnswerFeedback(props: Props) {
 
       <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{text.notice}</p>
 
+      {props.returnAction ? (
+        <div className="flex justify-end">
+          <Button onClick={props.returnAction.onClick}>{props.returnAction.label}</Button>
+        </div>
+      ) : (
+      <>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <Button variant="secondary" onClick={props.onBack}>
           {text.backToQuestion}
@@ -204,6 +213,8 @@ export default function AnswerFeedback(props: Props) {
         <p id="practice-similar-error" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
           {props.practiceError}
         </p>
+      )}
+      </>
       )}
     </Card>
   );

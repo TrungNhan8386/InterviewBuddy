@@ -174,37 +174,116 @@ export const REPORT_TEXT: Record<"vi" | "en", ReportText> = {
   },
 };
 
-// Loading and error states of the Report page. The interview language is unknown until the report
-// has loaded, so these messages are in Vietnamese, like the rest of the workspace pages.
-export const REPORT_STATE_TEXT = {
-  loading: "Đang tải báo cáo…",
-  retrying: "Đang thử lại phần tóm tắt…",
-  retryFailed: "Chưa thử lại được phần tóm tắt. Các điểm số bên dưới vẫn đúng. Hãy thử lại sau.",
-  retry: "Thử lại",
-  pdfFailed: {
-    UNAUTHORIZED: "Bạn chưa đăng nhập, nên chưa xuất được PDF. Hãy đăng nhập lại.",
-    NOT_FOUND: "Không tìm thấy báo cáo để xuất PDF.",
-    SESSION_NOT_COMPLETED: "Buổi phỏng vấn chưa kết thúc, nên chưa xuất được PDF.",
-    NO_SCORED_ANSWERS: "Chưa có câu trả lời nào được chấm điểm, nên chưa xuất được PDF. Hãy thử lại sau.",
-    SERVER_ERROR: "Chưa tạo được PDF. Báo cáo trên màn hình không bị ảnh hưởng, hãy thử lại.",
-    NETWORK: "Không kết nối được máy chủ để tạo PDF. Kiểm tra mạng rồi thử lại.",
-    INVALID_RESPONSE: "Tệp PDF nhận về không hợp lệ. Hãy thử lại.",
-  } satisfies Record<ReportLoadErrorCode, string>,
-  toDashboard: "Về Dashboard",
-  toLogin: "Đăng nhập",
-  toInterview: "Quay lại buổi phỏng vấn",
-  sampleNote:
-    "Dữ liệu mẫu (?demo=…): các con số dưới đây không phải kết quả thật của bạn. Bỏ ?demo=… để xem báo cáo thật.",
-  errors: {
-    UNAUTHORIZED: { title: "Bạn chưa đăng nhập", body: "Hãy đăng nhập để xem báo cáo của mình." },
-    NOT_FOUND: { title: "Không tìm thấy báo cáo", body: "Báo cáo này không tồn tại hoặc không thuộc tài khoản của bạn." },
-    SESSION_NOT_COMPLETED: { title: "Buổi phỏng vấn chưa kết thúc", body: "Hãy kết thúc buổi phỏng vấn để xem báo cáo." },
-    NO_SCORED_ANSWERS: {
-      title: "Báo cáo chưa sẵn sàng",
-      body: "Chưa có câu trả lời nào được chấm điểm. Hãy đợi một lát rồi thử lại.",
+// Loading and error states of the Report page, and the saved-feedback view opened from the timeline
+// (SCRUM-226). The interview language is only known once the session has loaded, so the page starts in
+// Vietnamese (like the rest of the workspace) and switches to the session language when it can read it.
+type StateText = {
+  loading: string;
+  retrying: string;
+  retryFailed: string;
+  retry: string;
+  // Export PDF failed (UC-14, SCRUM-249): the report stays on the screen.
+  pdfFailed: Record<ReportLoadErrorCode, string>;
+  toDashboard: string;
+  toLogin: string;
+  toInterview: string;
+  errors: Record<
+    "UNAUTHORIZED" | "NOT_FOUND" | "SESSION_NOT_COMPLETED" | "NO_SCORED_ANSWERS" | "SERVER_ERROR" | "NETWORK" | "INVALID_RESPONSE",
+    { title: string; body: string }
+  >;
+  // Saved feedback of one answer (UC-09 step 7, UC-08).
+  openFeedback: (position: number) => string;
+  viewFeedback: string;
+  backToReport: string;
+  loadingFeedback: string;
+  noFeedbackTitle: string;
+  noFeedbackBody: string;
+  generatingTitle: string;
+  generatingBody: string;
+  feedbackErrorTitle: string;
+  feedbackErrorBody: string;
+  answerNotFound: string;
+};
+
+export const REPORT_STATE_TEXT: Record<"vi" | "en", StateText> = {
+  vi: {
+    loading: "Đang tải báo cáo…",
+    retrying: "Đang thử lại phần tóm tắt…",
+    retryFailed: "Chưa thử lại được phần tóm tắt. Các điểm số bên dưới vẫn đúng. Hãy thử lại sau.",
+    retry: "Thử lại",
+    pdfFailed: {
+      UNAUTHORIZED: "Bạn chưa đăng nhập, nên chưa xuất được PDF. Hãy đăng nhập lại.",
+      NOT_FOUND: "Không tìm thấy báo cáo để xuất PDF.",
+      SESSION_NOT_COMPLETED: "Buổi phỏng vấn chưa kết thúc, nên chưa xuất được PDF.",
+      NO_SCORED_ANSWERS: "Chưa có câu trả lời nào được chấm điểm, nên chưa xuất được PDF. Hãy thử lại sau.",
+      SERVER_ERROR: "Chưa tạo được PDF. Báo cáo trên màn hình không bị ảnh hưởng, hãy thử lại.",
+      NETWORK: "Không kết nối được máy chủ để tạo PDF. Kiểm tra mạng rồi thử lại.",
+      INVALID_RESPONSE: "Tệp PDF nhận về không hợp lệ. Hãy thử lại.",
     },
-    SERVER_ERROR: { title: "Không tải được báo cáo", body: "Máy chủ gặp lỗi. Hãy thử lại." },
-    NETWORK: { title: "Không tải được báo cáo", body: "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." },
-    INVALID_RESPONSE: { title: "Không tải được báo cáo", body: "Dữ liệu báo cáo không đúng định dạng. Hãy thử lại." },
+    toDashboard: "Về Dashboard",
+    toLogin: "Đăng nhập",
+    toInterview: "Quay lại buổi phỏng vấn",
+    errors: {
+      UNAUTHORIZED: { title: "Bạn chưa đăng nhập", body: "Hãy đăng nhập để xem báo cáo của mình." },
+      NOT_FOUND: { title: "Không tìm thấy báo cáo", body: "Báo cáo này không tồn tại hoặc không thuộc tài khoản của bạn." },
+      SESSION_NOT_COMPLETED: { title: "Buổi phỏng vấn chưa kết thúc", body: "Hãy kết thúc buổi phỏng vấn để xem báo cáo." },
+      NO_SCORED_ANSWERS: { title: "Báo cáo chưa sẵn sàng", body: "Chưa có câu trả lời nào được chấm điểm. Hãy đợi một lát rồi thử lại." },
+      SERVER_ERROR: { title: "Không tải được báo cáo", body: "Máy chủ gặp lỗi. Hãy thử lại." },
+      NETWORK: { title: "Không tải được báo cáo", body: "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." },
+      INVALID_RESPONSE: { title: "Không tải được báo cáo", body: "Dữ liệu báo cáo không đúng định dạng. Hãy thử lại." },
+    },
+    openFeedback: (n) => `Xem nhận xét câu ${n}`,
+    viewFeedback: "Xem nhận xét",
+    backToReport: "Quay lại báo cáo",
+    loadingFeedback: "Đang tải nhận xét đã lưu…",
+    noFeedbackTitle: "Câu này chưa có nhận xét",
+    noFeedbackBody: "Câu trả lời đã được lưu nhưng chưa được chấm điểm, nên không có nhận xét để xem.",
+    generatingTitle: "Nhận xét đang được tạo",
+    generatingBody: "Hãy đợi một lát rồi thử lại.",
+    feedbackErrorTitle: "Không tải được nhận xét",
+    feedbackErrorBody: "Đã có lỗi khi tải nhận xét đã lưu. Hãy thử lại.",
+    answerNotFound: "Không tìm thấy câu trả lời này trong buổi phỏng vấn.",
   },
-} as const;
+  en: {
+    loading: "Loading the report…",
+    retrying: "Trying the summary again…",
+    retryFailed: "The summary could not be created again. The scores below are still correct. Please try later.",
+    retry: "Try again",
+    pdfFailed: {
+      UNAUTHORIZED: "You are not logged in, so the PDF could not be exported. Please log in again.",
+      NOT_FOUND: "The report to export was not found.",
+      SESSION_NOT_COMPLETED: "The interview has not ended, so the PDF could not be exported.",
+      NO_SCORED_ANSWERS: "No answer has been scored yet, so the PDF could not be exported. Please try later.",
+      SERVER_ERROR: "The PDF could not be created. The report on the screen is not affected; please try again.",
+      NETWORK: "Could not reach the server to create the PDF. Check your connection and try again.",
+      INVALID_RESPONSE: "The PDF file received is not valid. Please try again.",
+    },
+    toDashboard: "Back to Dashboard",
+    toLogin: "Log in",
+    toInterview: "Back to the interview",
+    errors: {
+      UNAUTHORIZED: { title: "You are not logged in", body: "Log in to see your report." },
+      NOT_FOUND: { title: "Report not found", body: "This report does not exist or does not belong to your account." },
+      SESSION_NOT_COMPLETED: { title: "The interview has not ended", body: "End the interview to see its report." },
+      NO_SCORED_ANSWERS: { title: "The report is not ready", body: "No answer has been scored yet. Wait a moment and try again." },
+      SERVER_ERROR: { title: "Could not load the report", body: "The server had an error. Please try again." },
+      NETWORK: { title: "Could not load the report", body: "Could not reach the server. Check your connection and try again." },
+      INVALID_RESPONSE: { title: "Could not load the report", body: "The report data is not in the expected format. Please try again." },
+    },
+    openFeedback: (n) => `View the feedback of question ${n}`,
+    viewFeedback: "View feedback",
+    backToReport: "Back to Report",
+    loadingFeedback: "Loading the saved feedback…",
+    noFeedbackTitle: "No feedback for this answer",
+    noFeedbackBody: "The answer was saved but has not been scored, so there is no feedback to show.",
+    generatingTitle: "The feedback is being created",
+    generatingBody: "Wait a moment and try again.",
+    feedbackErrorTitle: "Could not load the feedback",
+    feedbackErrorBody: "Something went wrong while loading the saved feedback. Please try again.",
+    answerNotFound: "This answer was not found in the interview.",
+  },
+};
+
+// Shown above a sample report (?demo=…); design review only, so Vietnamese like the workspace.
+export const REPORT_SAMPLE_NOTE =
+  "Dữ liệu mẫu (?demo=…): các con số dưới đây không phải kết quả thật của bạn. Bỏ ?demo=… để xem báo cáo thật.";

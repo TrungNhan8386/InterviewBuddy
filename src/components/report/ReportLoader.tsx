@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import ReportView from "@/components/report/ReportView";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import { USE_MOCK } from "@/lib/interview-chat/client";
+import { USE_MOCK, loadChatSession } from "@/lib/interview-chat/client";
 import { ReportLoadError, loadReport, type ReportLoadErrorCode } from "@/lib/report-view/client";
 import { mockReport } from "@/lib/report-view/mock";
 import { fetchReportPdf, saveBlob } from "@/lib/report-view/pdf";
-import { REPORT_STATE_TEXT as S } from "@/lib/report-view/text";
+import { REPORT_STATE_TEXT } from "@/lib/report-view/text";
 import type { ReportResponse } from "@/lib/report-view/types";
 
 // Loads the report of one session and shows it (UC-09). Owner: Tài. Jira: SCRUM-198.
@@ -17,6 +17,8 @@ import type { ReportResponse } from "@/lib/report-view/types";
 // "Try again" of the AI summary calls ?retry=summary and keeps the scores on screen meanwhile.
 // SCRUM-249: Export PDF downloads /api/report/{sessionId}/pdf; a failure shows a message and keeps the report.
 // With NEXT_PUBLIC_INTERVIEW_MOCK=1 the sample report is shown (no API, no sign-in).
+// SCRUM-226: answered timeline rows open the saved feedback (/reports/{id}/answers/{answerId}), and the
+// loading and error messages follow the session language when it can be read (otherwise Vietnamese).
 
 type State =
   | { status: "loading" }
@@ -34,6 +36,7 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
   const [retryingSummary, setRetryingSummary] = useState(false);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [errorLanguage, setErrorLanguage] = useState<"vi" | "en">("vi");
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<ReportLoadErrorCode | null>(null);
 
@@ -45,6 +48,12 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setState({ status: "error", code: codeOf(error) });
+        // The report has the language only when it loads; for an error, read it from the session.
+        loadChatSession(sessionId)
+          .then((session) => {
+            if (!controller.signal.aborted) setErrorLanguage(session.settings.language === "en" ? "en" : "vi");
+          })
+          .catch(() => undefined);
       });
     return () => controller.abort();
   }, [sessionId, attempt]);
@@ -81,6 +90,8 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
       setExportingPdf(false);
     }
   }
+
+  const S = REPORT_STATE_TEXT[state.status === "ready" ? state.report.settings.language : errorLanguage];
 
   if (state.status === "loading") {
     return (
@@ -139,6 +150,7 @@ export default function ReportLoader({ sessionId }: { sessionId: string }) {
         onRetrySummary={retryingSummary ? undefined : () => void retrySummary()}
         onExportPdf={USE_MOCK ? undefined : () => void exportPdf()}
         exportingPdf={exportingPdf}
+        answerHref={(answerId) => `/reports/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}`}
       />
     </div>
   );
