@@ -24,7 +24,8 @@ To check that the keys really work, open:
 `"ok": true` means everything works. Otherwise the `detail` field says what failed. The same URLs work on the staging site.
 
 - Fill in `.env.local` with the values Nhân sends you privately. **Never commit it.**
-- Without `.env.local` the app still starts, so you can build UI with mock data. Anything that calls Supabase will throw a clear error until the keys are set.
+- Without `.env.local` the dev server still starts, so you can build UI with mock data. Anything that calls Supabase will throw a clear error until the keys are set.
+- `npm run build` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`: without them it stops while prerendering `/dashboard`. The tests (`npm test`) need no keys.
 
 ## Scripts
 
@@ -34,7 +35,7 @@ To check that the keys really work, open:
 | `npm run build` | Production build (run it before opening a PR) |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript check without building |
+| `npm run typecheck` | TypeScript check without building (generates Next.js route types first, so it also works on a fresh clone) |
 
 ## Tests (PA5, Sprint 5)
 
@@ -43,7 +44,7 @@ To check that the keys really work, open:
 | `npm test` | Same as `npm run test:all` |
 | `npm run test:all` | Unit tests, then system tests, then the reports. Every step runs even if one fails; the exit code is non-zero if any failed |
 | `npm run test:unit` | Vitest with Istanbul coverage: the old `tests/*.test.mjs` files and `tests/unit/UA-*` (database and AI are faked, no keys needed) |
-| `npm run test:system` | Cypress system tests (SCRUM-288). Needs `.env.test` (copy `.env.test.example`) |
+| `npm run test:system` | Cypress system tests. Needs `.env.test` (copy `.env.test.example`). If nothing answers at `CYPRESS_BASE_URL` (default http://localhost:3000), it starts `next dev` there, runs Cypress and stops it again (log: `reports/system/server.log`) |
 | `npm run test:report` | Builds the reports below from the last unit and system run |
 | `npm run test:node` | The old `tests/*.test.mjs` files with `node --test` (Node 22.9+) |
 
