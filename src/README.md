@@ -44,7 +44,7 @@ To check that the keys really work, open:
 | `npm test` | Same as `npm run test:all` |
 | `npm run test:all` | Unit tests, then system tests, then the reports. Every step runs even if one fails; the exit code is non-zero if any failed |
 | `npm run test:unit` | Vitest with Istanbul coverage: the old `tests/*.test.mjs` files and `tests/unit/UA-*` (database and AI are faked, no keys needed) |
-| `npm run test:system` | Cypress system tests (SCRUM-288). Needs `.env.test` (copy `.env.test.example`) |
+| `npm run test:system` | Cypress system tests. Needs `.env.test` (copy `.env.test.example`). If nothing answers at `CYPRESS_BASE_URL` (default http://localhost:3000), it starts `next dev` there, runs Cypress and stops it again (log: `reports/system/server.log`) |
 | `npm run test:report` | Builds the reports below from the last unit and system run |
 | `npm run test:node` | The old `tests/*.test.mjs` files with `node --test` (Node 22.9+) |
 
