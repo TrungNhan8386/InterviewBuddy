@@ -27,7 +27,12 @@ function signupUser(email: string, identities: unknown[] = [{ id: "1", provider:
 
 function openSignup() {
   cy.visit("/login");
-  cy.contains("button", /^Đăng ký$/).click();
+  // next dev sends the HTML before React attaches its handlers: wait for them, or the click is lost.
+  cy.contains("button", /^Đăng ký$/)
+    .should(($button) => {
+      expect(Object.keys($button[0]).some((key) => key.startsWith("__reactProps$"))).to.eq(true);
+    })
+    .click();
   cy.contains("h1", "Tạo tài khoản").should("be.visible");
 }
 
@@ -115,7 +120,11 @@ describe("UC-01 Sign up", () => {
     cy.visit("/login?error=auth_callback");
     cy.contains('[role="alert"]', "Không thể hoàn tất xác thực.").should("be.visible");
     cy.contains("Nếu vừa đăng ký, hãy kiểm tra email xác nhận.").should("be.visible");
-    cy.contains("button", /^Đăng ký$/).click();
+    cy.contains("button", /^Đăng ký$/)
+      .should(($button) => {
+        expect(Object.keys($button[0]).some((key) => key.startsWith("__reactProps$"))).to.eq(true);
+      })
+      .click();
     cy.contains("h1", "Tạo tài khoản").should("be.visible");
   });
 

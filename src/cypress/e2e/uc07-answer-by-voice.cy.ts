@@ -82,7 +82,8 @@ describe("UC-07 Answer by voice", () => {
       cy.wait(1200); // speaking time is measured from the first to the last new words
       speech().then((s) => s.say("Em dùng useState để lưu giỏ hàng."));
       mic().click();
-      cy.get("#answer").clear().type("Em phụ trách phần giỏ hàng và dùng useState để lưu dữ liệu.", { delay: 0 });
+      // Replace the text without emptying the box: emptying it starts a new answer and forgets the speaking time.
+      cy.get("#answer").type("{selectall}Em phụ trách phần giỏ hàng và dùng useState để lưu dữ liệu.", { delay: 0 });
       send().click();
       cy.wait("@save").then(({ request, response }) => {
         expect(response?.statusCode).to.be.oneOf([200, 201]);
@@ -127,7 +128,7 @@ describe("UC-07 Answer by voice", () => {
     cy.contains('[role="alert"]', T.noSpeech, { timeout: 12000 }).should("be.visible");
     mic().should("contain", T.start);
     cy.get("#answer").should("have.value", "Draft: ");
-    cy.contains("button", "Đóng").click();
+    cy.contains('[role="alert"]', T.noSpeech).contains("button", "Đóng").click();
     cy.contains(T.noSpeech).should("not.exist");
   });
 

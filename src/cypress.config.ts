@@ -13,7 +13,7 @@ import { pdfTasks } from "./cypress/plugins/pdf-tasks.mjs";
 // process.loadEnvFile never overrides a variable that is already set, so .env.test wins.
 for (const file of [".env.test", ".env.local"]) if (existsSync(file)) process.loadEnvFile(file);
 
-type RunTest = { title: string[]; state: string; duration?: number; attempts?: { state: string; wallClockDuration?: number }[] };
+type RunTest = { title: string[]; state: string; duration?: number; attempts?: { state: string; wallClockDuration?: number; error?: { message?: string } | null }[] };
 type RunResult = { runs?: { spec: { relative: string }; tests: RunTest[] }[] };
 
 // reports/system/results.json in the mochawesome shape that scripts/build-report.mjs reads.
@@ -31,6 +31,8 @@ function writeResults(results: RunResult) {
           title: t.title[t.title.length - 1],
           fullTitle: t.title.join(" "),
           state: t.state,
+          // First line of the last error, so a failing run can be read from results.json.
+          ...(t.state === "failed" ? { err: { message: (t.attempts?.at(-1)?.error?.message ?? "").split("\n")[0].slice(0, 300) } } : {}),
           duration: t.duration ?? t.attempts?.reduce((ms, a) => ms + (a.wallClockDuration ?? 0), 0) ?? 0,
         })),
     })),

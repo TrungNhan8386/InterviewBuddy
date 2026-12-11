@@ -175,6 +175,8 @@ export function normalizeSourcePath(path) {
   p = p.replace(/^_N_E\//, '');
   p = p.replace(/^.*?\[project\]\//, '');
   p = p.replace(/^(\.\/)+/, '');
+  // Dependencies (next, @supabase/auth-js ... also have src/lib folders) are never application code.
+  if (/(^|\/)node_modules\//.test(p)) return p.slice(p.indexOf('node_modules/'));
   // An absolute path on disk: keep what follows the src folder of the repository.
   const abs = /(?:^|\/)src\/((?:app|components|lib)\/.*|proxy\.ts)$/.exec(p);
   if (abs) return abs[1];

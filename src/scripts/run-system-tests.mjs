@@ -39,6 +39,11 @@ rmSync(v8Dir, { recursive: true, force: true });
 if (coverage) process.env.SYSTEM_TEST_COVERAGE = '1';
 else delete process.env.SYSTEM_TEST_COVERAGE;
 
+// The Node process that runs the Cypress plugins (coverage mapping) can run out of memory with the default heap.
+if (!/max-old-space-size/.test(process.env.NODE_OPTIONS ?? '')) {
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=4096`.trim();
+}
+
 const baseUrl = new URL(process.env.CYPRESS_BASE_URL || 'http://localhost:3000');
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname);
 

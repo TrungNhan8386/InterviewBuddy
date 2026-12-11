@@ -15,13 +15,23 @@ declare global {
   }
 }
 
-Cypress.Commands.add("resetData", (only?: QaAccount[]) => cy.task("seed:reset", only ?? null, { timeout: 60000 }));
+// seed:reset re-creates the QA users (new password, sessions revoked), so a session cached before
+// a reset is useless (Supabase answers 403). Every reset therefore bumps a counter that is part of
+// the session key, and the next loginAs signs in again.
+let resets = 0;
+
+Cypress.Commands.add("resetData", (only?: QaAccount[]) =>
+  cy.task<Record<string, { email: string; userId: string }>>("seed:reset", only ?? null, { timeout: 60000 }).then((accounts) => {
+    resets += 1;
+    return accounts;
+  }),
+);
 
 Cypress.Commands.add("loginAs", (account: QaAccount = "base") => {
   cy.task<Record<QaAccount, { email: string }>>("seed:accounts").then((accounts) => {
     const { email } = accounts[account];
     cy.session(
-      ["qa-login", email],
+      ["qa-login", email, resets],
       () => {
         cy.visit("/login");
         cy.get("#email").type(email);
