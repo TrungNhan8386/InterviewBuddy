@@ -5,8 +5,16 @@
 // The app must answer at CYPRESS_BASE_URL (default http://localhost:3000). If nothing answers there and
 // the address is local, this script starts `next dev` on that port, waits until it answers, runs Cypress
 // and stops the server again (log: reports/system/server.log). A remote CYPRESS_BASE_URL is never started.
+//
+// Code coverage (SCRUM-288, Tài) is on by default; SYSTEM_TEST_COVERAGE=0 turns it off. The browser part is
+// measured in any case; the server part only when this script starts the app (NODE_V8_COVERAGE), so stop
+// your own `npm run dev` first if you want both. Output: reports/system/coverage/ (cypress/plugins/coverage.mjs).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Same files as cypress.config.ts, so CYPRESS_BASE_URL and SYSTEM_TEST_COVERAGE can live in .env.test.
+for (const file of ['.env.test', '.env.local']) if (existsSync(file)) process.loadEnvFile(file);
 
 const WINDOWS = process.platform === 'win32';
 const START_TIMEOUT_MS = 180_000;
@@ -24,6 +32,12 @@ if (!config) {
 // Results of an earlier run must never be reported as this run's (e.g. when Cypress stops before any spec).
 rmSync('reports/system/results.json', { force: true });
 mkdirSync('reports/system', { recursive: true });
+
+const coverage = process.env.SYSTEM_TEST_COVERAGE !== '0';
+const v8Dir = resolve('reports/system/.v8-server');
+rmSync(v8Dir, { recursive: true, force: true });
+if (coverage) process.env.SYSTEM_TEST_COVERAGE = '1';
+else delete process.env.SYSTEM_TEST_COVERAGE;
 
 const baseUrl = new URL(process.env.CYPRESS_BASE_URL || 'http://localhost:3000');
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname);
@@ -49,7 +63,9 @@ function stopServer() {
 }
 process.on('SIGINT', () => { stopServer(); process.exit(130); });
 
-if (!(await answers())) {
+if (await answers()) {
+  if (coverage) console.log(`[test:system] An app already answers at ${baseUrl.origin}: only browser coverage is measured. Stop it to measure the server code too.`);
+} else {
   if (!isLocal) {
     console.error(`[test:system] ${baseUrl.origin} does not answer. Start the app there or change CYPRESS_BASE_URL.`);
     process.exit(1);
@@ -58,7 +74,10 @@ if (!(await answers())) {
   const log = openSync('reports/system/server.log', 'w');
   console.log(`[test:system] Nothing answers at ${baseUrl.origin}: starting "next dev -p ${port}" (log: reports/system/server.log)`);
   const [command, options] = npx(['next', 'dev', '-p', port]);
-  server = spawn(command, { ...options, stdio: ['ignore', log, log], detached: !WINDOWS, env: process.env });
+  // With coverage, the server writes V8 coverage to v8Dir (flushed by POST /api/test-coverage at the end of the run).
+  const env = coverage ? { ...process.env, NODE_V8_COVERAGE: v8Dir, SYSTEM_TEST_V8_DIR: v8Dir } : process.env;
+  if (coverage) process.env.SYSTEM_TEST_V8_DIR = v8Dir;
+  server = spawn(command, { ...options, stdio: ['ignore', log, log], detached: !WINDOWS, env });
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!(await answers())) {
     if (server.exitCode !== null || Date.now() > deadline) {

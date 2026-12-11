@@ -1,6 +1,6 @@
 # Cypress system tests
 
-Basic setup by Khang (SCRUM-292/293). Tài extends it with code coverage and the shared login (SCRUM-288).
+Basic setup, seed data and the shared `cy.loginAs` by Khang (SCRUM-292/293). Code coverage and the tests of UC-01, 02, 03, 05, 07, 09, 13, 14, 15 by Tài (SCRUM-288/289).
 
 ## Run
 
@@ -28,9 +28,22 @@ No test calls Gemini. `cypress/support/ai-stubs.ts` answers the AI routes in the
 until Hưng's server-side `AI_MOCK` (SCRUM-285) exists. With `AI_MOCK=1` in `.env.test` the success stubs step aside;
 error stubs always apply.
 
+## Code coverage (SCRUM-288)
+
+`npm run test:system` measures statement, function and branch coverage of `app/`, `components/`, `lib/` and `proxy.ts` and writes
+`reports/system/coverage/` (`coverage-summary.json` for `npm run test:report`, `coverage-final.json`, `index.html`).
+
+- It uses V8 coverage, so nothing is instrumented and Turbopack is unchanged. Browser: `cypress/support/coverage.ts` (Electron, Chrome
+  or Edge only). Server: the script starts `next dev` with `NODE_V8_COVERAGE` and, at the end, calls the test-only route
+  `POST /api/test-coverage` (404 unless `SYSTEM_TEST_COVERAGE=1`). Both are mapped to the source files by
+  `cypress/plugins/coverage.mjs` with `monocart-coverage-reports`.
+- The server part is only measured when `npm run test:system` starts the app itself: stop your own `npm run dev` first.
+- Files that no test loads are counted with 0 %. Left out: `app/ui-demo/`, `mock.ts` sample data, the coverage route.
+- `SYSTEM_TEST_COVERAGE=0` turns coverage off (faster). `npx cypress open` never measures coverage.
+
 ## Scenario names
 
 `UC-xx-Sn [Fx]: what it checks` – `scripts/build-report.mjs` reads them to build `reports/feature-map.csv`.
-Khang's list: `docs/test/SCRUM-294_SYSTEM_SCENARIOS_KHANG.md`.
+Lists: `docs/test/SCRUM-294_SYSTEM_SCENARIOS_KHANG.md` (Khang) and `docs/test/SCRUM-290_SYSTEM_SCENARIOS_TAI.md` (Tài).
 
 CV fixtures: `cypress/fixtures/cv/` (regenerate with `python3 cypress/fixtures/cv/make-fixtures.py`).
