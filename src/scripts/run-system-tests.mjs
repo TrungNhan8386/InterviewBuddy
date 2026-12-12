@@ -33,6 +33,8 @@ if (!config) {
 rmSync('reports/system/results.json', { force: true });
 mkdirSync('reports/system', { recursive: true });
 
+const useFakeAi = process.env.SYSTEM_TEST_FAKE_AI !== '0';
+delete process.env.SYSTEM_TEST_FAKE_AI; // set again below only when this script starts the app with the fake
 const coverage = process.env.SYSTEM_TEST_COVERAGE !== '0';
 const v8Dir = resolve('reports/system/.v8-server');
 rmSync(v8Dir, { recursive: true, force: true });
@@ -80,8 +82,19 @@ if (await answers()) {
   console.log(`[test:system] Nothing answers at ${baseUrl.origin}: starting "next dev -p ${port}" (log: reports/system/server.log)`);
   const [command, options] = npx(['next', 'dev', '-p', port]);
   // With coverage, the server writes V8 coverage to v8Dir (flushed by POST /api/test-coverage at the end of the run).
-  const env = coverage ? { ...process.env, NODE_V8_COVERAGE: v8Dir, SYSTEM_TEST_V8_DIR: v8Dir } : process.env;
+  const env = coverage ? { ...process.env, NODE_V8_COVERAGE: v8Dir, SYSTEM_TEST_V8_DIR: v8Dir } : { ...process.env };
   if (coverage) process.env.SYSTEM_TEST_V8_DIR = v8Dir;
+  // SCRUM-291: the app server answers Gemini calls from cypress/support/fake-gemini.cjs (no key, no quota, no network),
+  // so the real AI routes run in the tests. SYSTEM_TEST_FAKE_AI=0 turns it off. The key below is a dummy: the real
+  // key from .env.local is never sent anywhere during the tests.
+  if (useFakeAi) {
+    const fake = resolve('cypress/support/fake-gemini.cjs').replaceAll('\\', '/');
+    env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --require ${fake}`.trim();
+    env.GEMINI_API_KEY = 'fake-key-for-system-tests';
+    env.SYSTEM_TEST_FAKE_AI = '1';
+    process.env.SYSTEM_TEST_FAKE_AI = '1'; // Cypress reads it (cypress.config.ts → expose FAKE_AI) to run the specs that need the fake
+    console.log('[test:system] AI calls of the app server are answered by cypress/support/fake-gemini.cjs.');
+  }
   server = spawn(command, { ...options, stdio: ['ignore', log, log], detached: !WINDOWS, env });
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!(await answers())) {

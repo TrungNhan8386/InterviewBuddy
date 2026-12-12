@@ -77,7 +77,7 @@ export default defineConfig({
     // Read in tests with Cypress.expose('AI_MOCK'). 1 = Hưng's server-side AI_MOCK is on (SCRUM-285);
     // otherwise the tests stub the AI routes in the browser.
     // COVERAGE: 1 = cypress/support/coverage.ts collects browser coverage (set by npm run test:system).
-    expose: { AI_MOCK: process.env.AI_MOCK ?? "", COVERAGE: coverageEnabled() ? "1" : "" },
+    expose: { AI_MOCK: process.env.AI_MOCK ?? "", COVERAGE: coverageEnabled() ? "1" : "", FAKE_AI: process.env.SYSTEM_TEST_FAKE_AI === "1" ? "1" : "" },
     setupNodeEvents(on) {
       const coverage = coverageTasks({ baseUrl });
       on("task", { ...seedTasks(), ...pdfTasks(), ...coverage.tasks });
