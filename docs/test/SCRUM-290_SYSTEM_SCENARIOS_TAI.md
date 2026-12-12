@@ -15,7 +15,8 @@ Cypress system tests for UC-01, UC-02, UC-03, UC-05, UC-07, UC-09, UC-13, UC-14 
 | UC-13 | Get a practice plan | F10 | 9 | `cypress/e2e/uc13-practice-plan.cy.ts` |
 | UC-14 | Export report as PDF | F11 | 7 | `cypress/e2e/uc14-export-pdf.cy.ts` |
 | UC-15 | Share report by link | F11 | 8 | `cypress/e2e/uc15-share-report.cy.ts` |
-| **Total** | | F1, F3, F5, F7, F10, F11 | **73** | |
+| UC-18 Real AI routes (fake Gemini, SCRUM-291) | UC-18 | F4, F5, F7, F8 | 9 | AI routes through the test-only fake Gemini |
+| **Total** | | F1, F3, F4, F5, F7, F8, F10, F11 | **82** | |
 
 Functional coverage of this part: 6 of 11 features (F1, F3, F5, F7, F10, F11). Together with Khang's part (F1, F2, F4, F6, F8, F9, F11, `SCRUM-294_SYSTEM_SCENARIOS_KHANG.md`) every feature F1–F11 has at least one scenario.
 
@@ -143,3 +144,19 @@ Functional coverage of this part: 6 of 11 features (F1, F3, F5, F7, F10, F11). T
 | UC-15-S6 | F11 | Cancelling Stop sharing keeps the link working |
 | UC-15-S7 | F11 | When the share status cannot be loaded, Try again loads it |
 | UC-15-S8 | F11 | When creating the link fails, an error is shown and no link exists |
+
+### UC-18 Real AI routes (fake Gemini) — SCRUM-291
+
+The app server answers Gemini calls from `cypress/support/fake-gemini.cjs`, so these scenarios run the real routes, providers and validators without a key. Skipped when the app was not started by `npm run test:system`.
+
+| Scenario | Feature | What it checks |
+| :- | :- | :- |
+| UC-18-S1 | F5 | CV and JD analysis returns a fit score from the real route |
+| UC-18-S2 | F5 | The analysis route maps provider errors (429, 503, 401) to its own error codes |
+| UC-18-S3 | F4 | The interviewer writes questions (JSON and streamed), the answer gets feedback and a similar question |
+| UC-18-S4 | F4 | A behavioral interview in English is scored with the STAR criterion |
+| UC-18-S5 | F4 | AI errors while answering keep the answer and return a clear error code |
+| UC-18-S6 | F7 | The report summary, practice set and practice plan come from the AI |
+| UC-18-S7 | F7 | A general practice plan is written when the account has no scored report |
+| UC-18-S8 | F7 | A failing summary leaves the report available |
+| UC-18-S9 | F8 | The seeded behavioral report gets its practice set from the AI |

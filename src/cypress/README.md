@@ -47,3 +47,7 @@ error stubs always apply.
 Lists: `docs/test/SCRUM-294_SYSTEM_SCENARIOS_KHANG.md` (Khang) and `docs/test/SCRUM-290_SYSTEM_SCENARIOS_TAI.md` (Tài).
 
 CV fixtures: `cypress/fixtures/cv/` (regenerate with `python3 cypress/fixtures/cv/make-fixtures.py`).
+
+## Fake Gemini on the server (SCRUM-291)
+
+`npm run test:system` starts the app with `cypress/support/fake-gemini.cjs` (`NODE_OPTIONS=--require`) and a dummy `GEMINI_API_KEY`, so the real AI routes run in the tests (`uc18-ai-routes.cy.ts`) without a key, quota or network. Nothing in the app changes. `SYSTEM_TEST_FAKE_AI=0` turns it off; an app that was already running is not affected, and the UC-18 specs are then skipped. A request text containing `FAKE_AI_FAIL_<status>` makes the fake answer with that HTTP error.
