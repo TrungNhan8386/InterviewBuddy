@@ -54,8 +54,25 @@ export const QA_TEXT = {
   ],
 };
 
+// The reset changes the password of these accounts and deletes all their data, so an address set in
+// QA_*_EMAIL must be a QA test address: a typo or a real address must never be wiped.
+export const QA_EMAIL_PATTERN = /^qa\.[a-z0-9._-]+@interviewbuddy\.test$/u;
+
 export function qaEmail(account, env = process.env) {
-  return (env[account.envVar] || account.defaultEmail).trim().toLowerCase();
+  const email = (env[account.envVar] || account.defaultEmail).trim().toLowerCase();
+  if (!QA_EMAIL_PATTERN.test(email)) {
+    throw new Error(`${account.envVar}="${email}" is not a QA test address (qa.<name>@interviewbuddy.test). The QA reset wipes this account, so it refuses any other address.`);
+  }
+  return email;
+}
+
+/** Emails of all QA accounts; throws before anything is changed if one is invalid or two are the same. */
+export function qaEmails(env = process.env) {
+  const emails = Object.fromEntries(Object.values(QA_ACCOUNTS).map((a) => [a.key, qaEmail(a, env)]));
+  if (new Set(Object.values(emails)).size !== Object.keys(emails).length) {
+    throw new Error('QA_BASE_EMAIL, QA_UC17_EMAIL and QA_EMPTY_EMAIL must be different addresses (the UC-17 tests wipe the uc17 account).');
+  }
+  return emails;
 }
 
 export function createAdminClient(env = process.env) {
@@ -251,12 +268,13 @@ const SEEDERS = { base: seedBase, uc17: seedUc17, empty: async () => {} };
  * Returns { base: { email, userId }, uc17: ..., empty: ... } for the accounts it touched.
  */
 export async function resetQaAccounts({ env = process.env, only, now = new Date(), log = () => {} } = {}) {
+  const emails = qaEmails(env); // checked before any account is touched
   const supabase = createAdminClient(env);
   const password = seedPassword(env);
   const result = {};
   for (const account of Object.values(QA_ACCOUNTS)) {
     if (only && !only.includes(account.key)) continue;
-    const email = qaEmail(account, env);
+    const email = emails[account.key];
     const userId = await upsertAuthUser(supabase, { email, password, fullName: account.fullName });
     check(await supabase.from('profiles').upsert({
       id: userId, full_name: account.fullName, field_of_study: 'Information Technology', target_position: 'Frontend Intern',
