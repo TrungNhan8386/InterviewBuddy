@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cp, mkdtemp, readFile, rm, writeFile, access } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+const sandboxParent = fileURLToPath(new URL('../', import.meta.url));
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildGeminiRequest } from '../lib/analysis/gemini.mjs';
@@ -11,9 +12,9 @@ import { interviewerFixtures } from '../lib/interview/interviewer-fixtures.mjs';
 // Exercises the actual builders in an isolated copy: only JSON changes, never
 // module source or the working checkout. A new module graph models a restart.
 async function sandbox(t) {
-  const root = await mkdtemp(join(tmpdir(), 'interviewbuddy-prompts-'));
+  const root = await mkdtemp(join(sandboxParent, 'interviewbuddy-prompts-'));
   t.after(async () => {
-    assert.equal(dirname(resolve(root)), resolve(tmpdir()));
+    assert.equal(dirname(resolve(root)), resolve(sandboxParent));
     await rm(root, { recursive: true, force: true });
   });
   const config = new URL('../config/prompts/', import.meta.url);

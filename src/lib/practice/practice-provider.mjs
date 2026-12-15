@@ -1,3 +1,4 @@
+import { createAiTransport, aiApiKey } from '../ai/mock.mjs';
 // Gemini call that writes the targeted practice questions (UC-10 step 2–3,
 // SCRUM-178). Server only: the only practice code that uses the key.
 // Same request style and error codes as the report summary (report-summary.mjs).
@@ -35,11 +36,12 @@ export function buildSimilarRequest(input) {
 }
 
 export function createPracticeProvider({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  fetchImpl = createAiTransport(env, fetchImpl);
   const model = env.GEMINI_PRACTICE_MODEL?.trim() || env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
 
   // One Gemini request; `parse` returns the validated result or null (INVALID_OUTPUT).
   async function call(requestBody, signal, parse) {
-    const apiKey = env.GEMINI_API_KEY?.trim();
+    const apiKey = aiApiKey(env);
     if (!apiKey) throw new PracticeAiError('AI_NOT_CONFIGURED');
     const timeoutMs = Number(env.GEMINI_TIMEOUT_MS || 30000);
     if (!/^[a-zA-Z0-9._-]{1,100}$/u.test(model) || !Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 45000) {

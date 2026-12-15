@@ -53,7 +53,7 @@
       "components": ["lib/ai/", "app/api/interview/next/", "config/"],
       "testDir": "tests/unit/UA-06",
       "prompt": "tests/agents/prompts/UA-06.md",
-      "legacyTests": ["tests/prompt-config.test.mjs", "tests/provider-quota.test.mjs"]
+      "legacyTests": ["tests/prompt-config.test.mjs", "tests/provider-quota.test.mjs", "tests/ai-mock.test.mjs", "tests/ai-mock-contract.test.mjs", "tests/agent-runner.test.mjs"]
     },
     {
       "id": "UA-07",
@@ -62,7 +62,7 @@
       "components": ["lib/answer-feedback/", "lib/feedback/", "app/api/evaluate-answer/"],
       "testDir": "tests/unit/UA-07",
       "prompt": "tests/agents/prompts/UA-07.md",
-      "legacyTests": ["tests/feedback-contract.test.mjs", "tests/feedback-db.test.mjs", "tests/feedback-http.test.mjs", "tests/feedback-provider.test.mjs", "tests/feedback-service.test.mjs", "tests/feedback-transport.test.mjs"]
+      "legacyTests": ["tests/feedback-contract.test.mjs", "tests/feedback-db.test.mjs", "tests/feedback-http.test.mjs", "tests/feedback-provider.test.mjs", "tests/feedback-service.test.mjs", "tests/feedback-transport.test.mjs", "tests/feedback-voice-integration.test.mjs"]
     },
     {
       "id": "UA-08",

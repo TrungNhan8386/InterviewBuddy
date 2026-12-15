@@ -1,3 +1,4 @@
+import { createAiTransport, aiApiKey } from '../ai/mock.mjs';
 import prompt from '../../config/prompts/feedback.json' with { type: 'json' };
 import { DEFAULT_MODEL } from '../analysis/gemini.mjs';
 import { GEMINI_SAFETY_SETTINGS, providerContentBlocked } from '../ai/guardrails.mjs';
@@ -5,10 +6,11 @@ import { FeedbackError, RUBRIC, feedbackSchema, validateFeedbackContext } from '
 
 export const FEEDBACK_PROMPT_VERSION = prompt.version;
 export function createFeedbackProvider({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  fetchImpl = createAiTransport(env, fetchImpl);
   const model = env.GEMINI_FEEDBACK_MODEL?.trim() || env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
   return { model, async generate(value, { signal, repairReason } = {}) {
     const context = validateFeedbackContext(value);
-    const key = env.GEMINI_API_KEY?.trim();
+    const key = aiApiKey(env);
     if (!key) throw new FeedbackError('AI_NOT_CONFIGURED', 503);
     if (!/^[a-zA-Z0-9._-]{1,100}$/u.test(model)) throw new FeedbackError('AI_CONFIGURATION_ERROR', 503);
     const lifetime = signal ?? AbortSignal.timeout(10000);

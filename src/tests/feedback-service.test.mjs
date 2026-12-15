@@ -18,7 +18,7 @@ function setup({ generate = async () => validOutput(), claim, finish, consume = 
   return { effects, repository, provider, consume: async () => { effects.consumed++; return consume(); } };
 }
 
-test('evaluation retries invalid JSON/schema/evidence once under one signal and counts both calls', async () => {
+test('evaluation repairs invalid evidence once and counts both calls under separate attempt signals', async () => {
   const { createFeedbackService } = await import('../lib/feedback/service.mjs');
   let attempt = 0;
   const state = setup({ generate: async (_ctx, options) => {
@@ -29,7 +29,7 @@ test('evaluation retries invalid JSON/schema/evidence once under one signal and 
   assert.equal(result.feedback.overallScore, 6.5);
   assert.equal(state.effects.calls, 2); assert.equal(state.effects.consumed, 2);
   assert.equal(state.effects.saved, 1); assert.equal(state.effects.released, 0);
-  assert.equal(state.effects.signals[0], state.effects.signals[1]);
+  assert.notEqual(state.effects.signals[0], state.effects.signals[1]);
 });
 
 test('persistent invalid output releases the reservation and never saves a score', async () => {
@@ -49,9 +49,9 @@ test('cache replay and busy reservations never consume AI quota', async () => {
   assert.equal(busy.effects.consumed, 0);
 });
 
-test('quota, safety, configuration and timeout do not cause blind retries', async () => {
+test('quota, safety and configuration do not cause blind retries', async () => {
   const { createFeedbackService } = await import('../lib/feedback/service.mjs');
-  for (const code of ['AI_CONTENT_BLOCKED', 'AI_CONFIGURATION_ERROR', 'AI_RATE_LIMITED', 'AI_TIMEOUT']) {
+  for (const code of ['AI_CONTENT_BLOCKED', 'AI_CONFIGURATION_ERROR', 'AI_NOT_CONFIGURED', 'AI_RATE_LIMITED']) {
     const state = setup({ generate: async () => { throw new FeedbackError(code); } });
     await assert.rejects(createFeedbackService(state).evaluate({ answerId }), { code });
     assert.equal(state.effects.calls, 1); assert.equal(state.effects.released, 1);
@@ -59,6 +59,112 @@ test('quota, safety, configuration and timeout do not cause blind retries', asyn
   const state = setup({ consume: async () => { throw new AiLimitError('AI_DAILY_LIMIT'); } });
   await assert.rejects(createFeedbackService(state).evaluate({ answerId }), { code: 'AI_DAILY_LIMIT' });
   assert.equal(state.effects.calls, 0);
+});
+
+// Keep an active guard: AbortSignal.timeout itself does not keep Node alive.
+function untilAborted(signal) {
+  return new Promise((resolve, reject) => {
+    const guard = setTimeout(() => reject(new Error('Test provider was not aborted')), 2500);
+    const abort = () => { clearTimeout(guard); reject(new FeedbackError(signal.reason?.name === 'TimeoutError' ? 'AI_TIMEOUT' : 'REQUEST_CANCELLED')); };
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
+test('SCRUM-262: an actual first-attempt timeout retries with a fresh signal and saves once', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  let attempts = 0;
+  const state = setup({ generate: async (_ctx, options) => {
+    if (++attempts === 1) return untilAborted(options.signal);
+    assert.equal(options.signal.aborted, false);
+    assert.equal(options.repairReason, undefined, 'Timeout is not an evidence/schema repair');
+    return validOutput();
+  } });
+  const result = await createFeedbackService({ ...state, timeoutMs: 1000, attemptTimeoutMs: 100 }).evaluate({ answerId });
+  assert.equal(result.feedback.overallScore, 6.5);
+  assert.equal(state.effects.calls, 2); assert.equal(state.effects.consumed, 2);
+  assert.equal(state.effects.saved, 1); assert.equal(state.effects.released, 0);
+  assert.notEqual(state.effects.signals[0], state.effects.signals[1]);
+});
+
+test('SCRUM-262: two attempt timeouts consume twice, release the claim and save no zero feedback', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  const state = setup({ generate: async (_ctx, { signal }) => untilAborted(signal) });
+  await assert.rejects(createFeedbackService({ ...state, timeoutMs: 1000, attemptTimeoutMs: 100 }).evaluate({ answerId }), { code: 'AI_TIMEOUT' });
+  assert.equal(state.effects.calls, 2); assert.equal(state.effects.consumed, 2);
+  assert.equal(state.effects.saved, 0); assert.equal(state.effects.released, 1);
+});
+
+test('SCRUM-262: default deadlines allow a normal response past half the total budget without billing a retry', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  const state = setup({ generate: async () => {
+    await new Promise(resolve => setTimeout(resolve, 650)); return validOutput();
+  } });
+  await createFeedbackService({ ...state, timeoutMs: 1000 }).evaluate({ answerId });
+  assert.equal(state.effects.calls, 1); assert.equal(state.effects.consumed, 1);
+});
+
+test('SCRUM-262: a one-second total budget still starts two genuinely timed-out attempts by default', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  const state = setup({ generate: async (_ctx, { signal }) => untilAborted(signal) });
+  await assert.rejects(createFeedbackService({ ...state, timeoutMs: 1000 }).evaluate({ answerId }), { code: 'AI_TIMEOUT' });
+  assert.equal(state.effects.calls, 2); assert.equal(state.effects.consumed, 2);
+  assert.equal(state.effects.saved, 0); assert.equal(state.effects.released, 1);
+});
+
+test('SCRUM-262: cancellation of a running provider never starts a retry', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  const controller = new AbortController();
+  const state = setup({ generate: async (_ctx, { signal }) => {
+    const waiting = untilAborted(signal); controller.abort(); return waiting;
+  } });
+  await assert.rejects(createFeedbackService({ ...state, timeoutMs: 1000, attemptTimeoutMs: 100 }).evaluate({ answerId }, { signal: controller.signal }), { code: 'REQUEST_CANCELLED' });
+  assert.equal(state.effects.calls, 1); assert.equal(state.effects.consumed, 1);
+  assert.equal(state.effects.saved, 0); assert.equal(state.effects.released, 1);
+});
+
+test('SCRUM-262: the second attempt must pass its own quota check', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  let quotaChecks = 0;
+  const state = setup({ generate: async (_ctx, { signal }) => untilAborted(signal),
+    consume: async () => { if (++quotaChecks === 2) throw new AiLimitError('AI_DAILY_LIMIT'); } });
+  await assert.rejects(createFeedbackService({ ...state, timeoutMs: 1000, attemptTimeoutMs: 100 }).evaluate({ answerId }), { code: 'AI_DAILY_LIMIT' });
+  assert.equal(state.effects.calls, 1); assert.equal(state.effects.consumed, 2);
+  assert.equal(state.effects.saved, 0); assert.equal(state.effects.released, 1);
+});
+
+test('SCRUM-262: an exhausted total budget prevents another provider call after a slow quota check', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  let quotaChecks = 0;
+  const state = setup({ generate: async (_ctx, { signal }) => untilAborted(signal),
+    consume: async () => { if (++quotaChecks === 2) await new Promise(resolve => setTimeout(resolve, 1050)); } });
+  await assert.rejects(createFeedbackService({ ...state, timeoutMs: 1000, attemptTimeoutMs: 100 }).evaluate({ answerId }), { code: 'AI_TIMEOUT' });
+  assert.equal(state.effects.calls, 1); assert.equal(state.effects.consumed, 2);
+  assert.equal(state.effects.saved, 0); assert.equal(state.effects.released, 1);
+});
+
+test('SCRUM-262: a provider returning a result after its attempt deadline cannot save that result', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  let calls = 0;
+  const state = setup({ generate: async (_ctx, { signal }) => {
+    if (++calls === 1) { await untilAborted(signal).catch(() => {}); return validOutput(); }
+    return validOutput();
+  } });
+  await createFeedbackService({ ...state, timeoutMs: 1000, attemptTimeoutMs: 100 }).evaluate({ answerId });
+  assert.equal(state.effects.calls, 2); assert.equal(state.effects.saved, 1);
+});
+
+test('invalid attempt timeout fails before quota/provider calls, but cached feedback is still readable', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  for (const attemptTimeoutMs of [NaN, 0, 99, 1000, 2000]) {
+    const state = setup();
+    await assert.rejects(createFeedbackService({ ...state, timeoutMs: 1000, attemptTimeoutMs }).evaluate({ answerId }), { code: 'AI_CONFIGURATION_ERROR' });
+    assert.equal(state.effects.calls, 0); assert.equal(state.effects.consumed, 0);
+    assert.equal(state.effects.released, 1);
+  }
+  const state = setup({ claim: async () => ({ kind: 'ready', response: { feedback: { id: answerId }, alreadySaved: true } }) });
+  const result = await createFeedbackService({ ...state, attemptTimeoutMs: NaN }).evaluate({ answerId });
+  assert.equal(result.alreadySaved, true); assert.equal(state.effects.calls, 0);
 });
 
 test('an uncertain persistence acknowledgement keeps the lease; saved feedback is not regenerated immediately', async () => {
