@@ -35,7 +35,7 @@ To check that the keys really work, open:
 | `npm run build` | Production build (run it before opening a PR) |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript check without building (generates Next.js route types first, so it also works on a fresh clone) |
+| `npm run typecheck` | TypeScript check without building: the app (generates Next.js route types first, so it also works on a fresh clone) and the Cypress tests (`cypress/tsconfig.json`) |
 
 ## Tests (PA5, Sprint 5)
 
