@@ -11,12 +11,12 @@ Cypress system tests for UC-01, UC-02, UC-03, UC-05, UC-07, UC-09, UC-13, UC-14 
 | UC-03 | Manage profile | F1 | 8 | `cypress/e2e/uc03-manage-profile.cy.ts` |
 | UC-05 | Set up mock interview | F3 | 9 | `cypress/e2e/uc05-setup-interview.cy.ts` |
 | UC-07 | Answer by voice | F5 | 8 | `cypress/e2e/uc07-answer-by-voice.cy.ts` |
-| UC-09 | View interview report | F7 | 9 | `cypress/e2e/uc09-view-report.cy.ts` |
+| UC-09 | View interview report | F7 | 13 | `cypress/e2e/uc09-view-report.cy.ts` |
 | UC-13 | Get a practice plan | F10 | 9 | `cypress/e2e/uc13-practice-plan.cy.ts` |
 | UC-14 | Export report as PDF | F11 | 7 | `cypress/e2e/uc14-export-pdf.cy.ts` |
 | UC-15 | Share report by link | F11 | 8 | `cypress/e2e/uc15-share-report.cy.ts` |
 | UC-18 Real AI routes (fake Gemini, SCRUM-291) | UC-18 | F4, F5, F7, F8 | 9 | AI routes through the test-only fake Gemini |
-| **Total** | | F1, F3, F4, F5, F7, F8, F10, F11 | **82** | |
+| **Total** | | F1, F3, F4, F5, F7, F8, F10, F11 | **86** | |
 
 Functional coverage of this part: 6 of 11 features (F1, F3, F5, F7, F10, F11). Together with Khang's part (F1, F2, F4, F6, F8, F9, F11, `SCRUM-294_SYSTEM_SCENARIOS_KHANG.md`) every feature F1–F11 has at least one scenario.
 
@@ -105,6 +105,10 @@ Functional coverage of this part: 6 of 11 features (F1, F3, F5, F7, F10, F11). T
 | UC-09-S7 | F7 | Another user cannot open someone else's report |
 | UC-09-S8 | F7 | When the server fails, Try again loads the report |
 | UC-09-S9 | F7 | The report fits a 360 px phone screen |
+| UC-09-S10 | F7 | The Reports menu lists only finished interviews and opens a report |
+| UC-09-S11 | F7 | An account without a finished interview sees the empty Reports page |
+| UC-09-S12 | F7 | When the list cannot be loaded, Try again loads the Reports page |
+| UC-09-S13 | F7 | The Reports page fits a 360 px phone screen |
 
 ### UC-13 Get a practice plan
 

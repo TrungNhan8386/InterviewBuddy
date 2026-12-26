@@ -118,4 +118,50 @@ describe("UC-09 View interview report", () => {
     openReport(ids.techSession);
     noHorizontalOverflow();
   });
+
+  // The Reports menu item: /reports lists the finished interviews that have a report.
+  it("UC-09-S10 [F7]: the Reports menu lists only finished interviews and opens a report", () => {
+    cy.loginAs("base");
+    cy.visit("/dashboard");
+    cy.contains('nav[aria-label="Điều hướng chính"] a', "Reports").click();
+    cy.location("pathname").should("eq", "/reports");
+    cy.contains("h1", "Báo cáo").should("be.visible");
+    // qa.base: 2 finished interviews (technical, behavioral) and 2 unfinished ones.
+    cy.contains("2 báo cáo").should("be.visible");
+    cy.get("table tbody tr").should("have.length", 2);
+    cy.contains("table tbody tr", "Marketing Intern").should("exist");
+    cy.get(`table a[href="/reports/${ids.openSession}"]`).should("not.exist");
+    cy.get(`table a[href="/interview/${ids.openSession}"]`).should("not.exist");
+    cy.get(`table a[href="/reports/${ids.techSession}"]`).click();
+    cy.location("pathname").should("eq", `/reports/${ids.techSession}`);
+    cy.contains("h1", "Báo cáo kết quả phỏng vấn", { timeout: 30000 }).should("be.visible");
+  });
+
+  it("UC-09-S11 [F7]: an account without a finished interview sees the empty Reports page", () => {
+    cy.loginAs("empty");
+    cy.visit("/reports");
+    cy.contains("Bạn chưa có báo cáo nào").should("be.visible");
+    cy.contains("a", "Bắt đầu phỏng vấn mới").should("have.attr", "href", "/interview/new");
+  });
+
+  it("UC-09-S12 [F7]: when the list cannot be loaded, Try again loads the Reports page", () => {
+    let failing = true;
+    cy.intercept("GET", "/api/history*", (req) => {
+      if (failing) req.reply({ statusCode: 500, body: { error: { code: "SERVER_ERROR", message: "Stub" } } });
+    }).as("history");
+    cy.loginAs("base");
+    cy.visit("/reports");
+    cy.contains("Không tải được danh sách báo cáo").should("be.visible");
+    cy.then(() => { failing = false; });
+    cy.contains("button", "Thử lại").click();
+    cy.get("table tbody tr").should("have.length", 2);
+  });
+
+  it("UC-09-S13 [F7]: the Reports page fits a 360 px phone screen", () => {
+    cy.loginAs("base");
+    cy.viewport(360, 740);
+    cy.visit("/reports");
+    cy.contains("2 báo cáo").should("be.visible");
+    noHorizontalOverflow();
+  });
 });
