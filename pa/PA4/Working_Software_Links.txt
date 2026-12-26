@@ -1,0 +1,10 @@
+Project: InterviewBuddy
+
+1. GitHub Repository:
+https://github.com/TrungNhan8386/InterviewBuddy
+
+2. GitHub Releases:
+https://github.com/TrungNhan8386/InterviewBuddy/releases
+
+3. Live Demo (Vercel):
+https://interviewbuddy-main.vercel.app
