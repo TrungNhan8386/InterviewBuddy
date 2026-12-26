@@ -13,10 +13,10 @@ Người thực hiện LGHung. Nhánh `feat/scrum267-testing-agents-hung`, nền
 
 ## Bằng chứng local
 
-- Lượt rà soát mới nhất, `npm run test:unit` đạt 766/766 test, 0 failed, 0 pending trong 74 test files.
-- UA-05 statement coverage đạt 89,25%, UA-06 đạt 90,15%, UA-07 đạt 81,49%, UA-08 đạt 84,42%. Phần fixture mock đã được đưa vào phạm vi đo hiện hành.
+- Sau sửa review PR #76, `npm run test:unit` đạt 770/770 test, 0 failed, 0 pending trong 74 test files; `npm run test:node` đạt 469/469. Lượt trước review đạt 766/766 unit test.
+- UA-05 statement coverage đạt 89,25%, UA-06 đạt 90,29%, UA-07 đạt 81,49%, UA-08 đạt 84,42%. Phần fixture mock đã được đưa vào phạm vi đo hiện hành.
 - ESLint, TypeScript và Next.js production build đều đạt. Build cần quyền tạo junction của Turbopack trên Windows. Cấu hình local được giữ trong file ignored.
-- Test hồi quy Feedback/voice chạy bằng Node đạt 20/20. Trước khi sửa, ca timeout thực tế ghi nhận một lần gọi thay vì hai lần như mong đợi.
+- Test hồi quy Feedback/voice trước review chạy bằng Node đạt 20/20. Sau review, hai chế độ timeout được kiểm tra riêng: mặc định dùng toàn bộ ngân sách và một lượt AI; khi đặt thời gian từng lần gọi thì có thể thử lại, tối đa hai lượt.
 - Bộ prompt từng có 11 test lỗi khi Vitest nạp module từ thư mục temp Windows chứa ký tự `#`. Chuyển sandbox test sang thư mục tạm duy nhất trong checkout, có kiểm tra đường dẫn trước cleanup, đã chạy lại thành công.
 - Minh chứng đầy đủ ở `src/reports/unit/`, CSV tổng ở `src/reports/agents.csv`, log và ảnh báo cáo ở `src/reports/scrum267/`. Các output này được Git ignore.
 
@@ -26,7 +26,7 @@ Test PDF kiểm tra route bằng parser được mô phỏng để điều khi�
 
 Từ `src`, chạy `node tests/agents/run-agent.mjs --list` để xem tám agent hoặc `node tests/agents/run-agent.mjs UA-07` để chạy một agent. `npm run test:unit` tạo coverage tổng, `npm run test:report` tổng hợp kết quả. Lệnh `node scripts/build-report.mjs --files UA-05` chỉ ra các statement còn thiếu.
 
-Đặt `AI_MOCK=1` trong môi trường server trước khi khởi động lại app. Các scenario và cách phối hợp Cypress được mô tả tại `docs/api/AI_MOCK_CONTRACT.md`. Biến server mới `GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS` là tùy chọn, mặc định 80% tổng thời gian Feedback và phải nhỏ hơn tổng ngân sách. Tổng thời gian tiếp tục dùng `GEMINI_FEEDBACK_TIMEOUT_MS`.
+Đặt `AI_MOCK=1` trong môi trường server trước khi khởi động lại app. Các scenario và cách phối hợp Cypress được mô tả tại `docs/api/AI_MOCK_CONTRACT.md`. Biến server mới `GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS` là tùy chọn và phải nhỏ hơn tổng ngân sách. Khi không đặt biến này, lần gọi AI dùng toàn bộ thời gian còn lại của `GEMINI_FEEDBACK_TIMEOUT_MS`, giữ hành vi mặc định của main. Mock bị từ chối khi `VERCEL_ENV=production`.
 
 Contract được cung cấp để nhóm rà soát và chốt, sau đó giữ ổn định tên scenario và định dạng response khi sửa bug. Phạm vi coverage hiện hành và quyền sở hữu các agent được giữ theo registry đã merge.
 
@@ -44,3 +44,13 @@ Fixture được chuyển từ CJS sang ESM để tính vào coverage của `lib
 ![Ảnh báo cáo kết quả kiểm thử local, không phải ảnh nghiệm thu UI](evidence/SCRUM267_20261214.jpg)
 
 Đã kiểm tra điều kiện chạy system tests bằng trạng thái có/không của biến môi trường. Checkout thiếu `SUPABASE_SERVICE_ROLE_KEY` và các cấu hình email QA. Cypress với shared Supabase chưa được chạy trong lượt rà soát này.
+
+## Sửa theo review PR #76
+
+Đã cập nhật nhánh từ `origin/main@3a8bcd0`. Review của Nhân phát hiện phản hồi hợp lệ ở 850/1000 ms bị hủy tại mốc 80%, sau đó lần gọi lại hết ngân sách và tốn thêm quota. Test mới tái hiện lỗi trước khi sửa. Mặc định hiện dùng toàn bộ ngân sách còn lại; chỉ cấu hình `GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS` mới tạo thời hạn ngắn hơn cho từng lần gọi. Tổng deadline và hủy từ người dùng tiếp tục có hiệu lực trên mọi lần gọi.
+
+Đã khôi phục `repairReason: 'AI_UNAVAILABLE'` cho retry như hành vi main; timeout không gửi repair reason. Mock bị chặn khi `VERCEL_ENV=production` tại cả transport lẫn API key selector, nhưng vẫn hoạt động trên preview và build local phục vụ kiểm thử.
+
+Test tập trung trước sửa có bốn lỗi, sau sửa đạt 33/33. Bộ unit đầy đủ đạt 770/770 và Node đạt 469/469. Lint, typecheck của app và Cypress, production build, kiểm tra secret đều đạt. Test database dùng PGlite local và AI được mô phỏng; chưa chạy Gemini hay Supabase cloud thật. Log tại `src/reports/scrum267-review/review-*.log`.
+
+![Minh chứng báo cáo kiểm thử sau sửa review, không phải nghiệm thu UI](evidence/SCRUM267_REVIEW_FIX.jpg)

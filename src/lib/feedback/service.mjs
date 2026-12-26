@@ -4,7 +4,7 @@ import { FEEDBACK_PROMPT_VERSION } from './provider.mjs';
 
 export function createFeedbackService({
   repository, provider, consume, timeoutMs = 10000,
-  attemptTimeoutMs = Math.floor(timeoutMs * 0.8),
+  attemptTimeoutMs,
 }) {
   return {
     async read(body) { return repository.read(validateFeedbackRequest(body).answerId); },
@@ -18,7 +18,7 @@ export function createFeedbackService({
       let release = true;
       try {
         if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 45000) throw new FeedbackError('AI_CONFIGURATION_ERROR', 503);
-        if (!Number.isInteger(attemptTimeoutMs) || attemptTimeoutMs < 100 || attemptTimeoutMs >= timeoutMs) throw new FeedbackError('AI_CONFIGURATION_ERROR', 503);
+        if (attemptTimeoutMs !== undefined && (!Number.isInteger(attemptTimeoutMs) || attemptTimeoutMs < 100 || attemptTimeoutMs >= timeoutMs)) throw new FeedbackError('AI_CONFIGURATION_ERROR', 503);
         const timeout = AbortSignal.timeout(timeoutMs);
         const lifetime = signal ? AbortSignal.any([signal, timeout]) : timeout;
         const interruption = attemptTimeout => signal?.aborted
@@ -37,8 +37,10 @@ export function createFeedbackService({
           if (lifetime.aborted) throw interruption();
           // A timed-out attempt must not poison the retry's signal. The total
           // budget and caller cancellation still apply to both attempts.
-          const attemptTimeout = AbortSignal.timeout(attemptTimeoutMs);
-          const attemptSignal = AbortSignal.any([lifetime, attemptTimeout]);
+          // Preserve the full shared deadline unless a shorter attempt budget
+          // was explicitly configured. Do not cancel a valid late response.
+          const attemptTimeout = attemptTimeoutMs === undefined ? undefined : AbortSignal.timeout(attemptTimeoutMs);
+          const attemptSignal = AbortSignal.any(attemptTimeout ? [lifetime, attemptTimeout] : [lifetime]);
           try {
             const output = await provider.generate(context, { signal: attemptSignal, repairReason });
             if (attemptSignal.aborted) throw interruption(attemptTimeout);
@@ -49,7 +51,7 @@ export function createFeedbackService({
             const code = failure instanceof FeedbackError ? failure.code : 'SERVER_ERROR';
             trace('attempt_failed', attempt + 1, code);
             if (attempt !== 0 || lifetime.aborted || !['INVALID_OUTPUT', 'AI_UNAVAILABLE', 'AI_TIMEOUT'].includes(code)) throw failure;
-            repairReason = code === 'INVALID_OUTPUT' ? code : undefined;
+            repairReason = code === 'AI_TIMEOUT' ? undefined : code;
           }
         }
         if (lifetime.aborted) throw interruption();

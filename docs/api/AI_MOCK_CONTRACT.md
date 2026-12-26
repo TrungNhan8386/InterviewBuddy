@@ -6,6 +6,8 @@ Server providers select the shared transport in `src/lib/ai/mock.mjs` when `AI_M
 
 Set `AI_MOCK=1` in the environment of the app server before starting it. Restart after changing mock configuration. Cypress also reads this flag from `.env.test` to allow success requests through to the server. A server already running must have been started with the flag itself.
 
+Mock mode is rejected when `VERCEL_ENV=production`, in both transport creation and API key selection. Keep `AI_MOCK` unset or `0` on production deployments. Preview deployments and local production builds can still use mock mode for testing.
+
 `AI_MOCK_SCENARIO` selects one scenario for that server process. The default is `success`. Supported values are `success`, `rate_limit` (429), `unavailable` (503), `invalid_output` (malformed model JSON), `blocked` (SAFETY refusal), and `timeout` (wait until the provider AbortSignal expires). Unit tests inject an environment object per provider. Use separate server runs for different scenarios to avoid cross-test interference.
 
 ## Behavior

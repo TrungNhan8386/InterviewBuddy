@@ -1,7 +1,13 @@
 import { createMockFetch } from './mock-fixtures.mjs';
 
+function mockEnabled(env) {
+  const enabled = env.AI_MOCK === '1';
+  if (enabled && env.VERCEL_ENV === 'production') throw new Error('AI_MOCK is not allowed in Vercel production');
+  return enabled;
+}
+
 export function aiApiKey(env) {
-  return env.AI_MOCK === '1' ? 'ai-mock-test-key' : env.GEMINI_API_KEY?.trim();
+  return mockEnabled(env) ? 'ai-mock-test-key' : env.GEMINI_API_KEY?.trim();
 }
 
 function modelResponse(url, envelope) {
@@ -12,7 +18,7 @@ function modelResponse(url, envelope) {
 }
 
 export function createAiTransport(env, realFetch) {
-  if (env.AI_MOCK !== '1') return realFetch;
+  if (!mockEnabled(env)) return realFetch;
   const scenario = env.AI_MOCK_SCENARIO || 'success';
   const supported = ['success', 'rate_limit', 'unavailable', 'invalid_output', 'blocked', 'timeout'];
   if (!supported.includes(scenario)) throw new Error('Unknown AI_MOCK_SCENARIO');

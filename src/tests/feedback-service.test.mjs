@@ -104,12 +104,38 @@ test('SCRUM-262: default deadlines allow a normal response past half the total b
   assert.equal(state.effects.calls, 1); assert.equal(state.effects.consumed, 1);
 });
 
-test('SCRUM-262: a one-second total budget still starts two genuinely timed-out attempts by default', async () => {
+test('review: a default response at 850/1000 ms succeeds with one AI call', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  const state = setup({ generate: async (_ctx, { signal }) => new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); reject(new FeedbackError('AI_TIMEOUT', 504)); };
+    const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(validOutput()); }, 850);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+  }) });
+  const result = await createFeedbackService({ ...state, timeoutMs: 1000 }).evaluate({ answerId });
+  assert.equal(result.feedback.overallScore, 6.5);
+  assert.equal(state.effects.calls, 1); assert.equal(state.effects.consumed, 1);
+  assert.equal(state.effects.saved, 1); assert.equal(state.effects.released, 0);
+});
+
+test('review: default total timeout does not start or bill a second attempt', async () => {
   const { createFeedbackService } = await import('../lib/feedback/service.mjs');
   const state = setup({ generate: async (_ctx, { signal }) => untilAborted(signal) });
   await assert.rejects(createFeedbackService({ ...state, timeoutMs: 1000 }).evaluate({ answerId }), { code: 'AI_TIMEOUT' });
-  assert.equal(state.effects.calls, 2); assert.equal(state.effects.consumed, 2);
+  assert.equal(state.effects.calls, 1); assert.equal(state.effects.consumed, 1);
   assert.equal(state.effects.saved, 0); assert.equal(state.effects.released, 1);
+});
+
+test('review: unavailable retry preserves the existing repairReason', async () => {
+  const { createFeedbackService } = await import('../lib/feedback/service.mjs');
+  let attempts = 0;
+  const state = setup({ generate: async (_ctx, { repairReason }) => {
+    if (++attempts === 1) throw new FeedbackError('AI_UNAVAILABLE');
+    assert.equal(repairReason, 'AI_UNAVAILABLE'); return validOutput();
+  } });
+  await createFeedbackService(state).evaluate({ answerId });
+  assert.equal(state.effects.calls, 2); assert.equal(state.effects.consumed, 2);
+  assert.equal(state.effects.saved, 1);
 });
 
 test('SCRUM-262: cancellation of a running provider never starts a retry', async () => {

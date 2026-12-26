@@ -1,10 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAiTransport } from '../lib/ai/mock.mjs';
+import { aiApiKey, createAiTransport } from '../lib/ai/mock.mjs';
 import { createFeedbackProvider } from '../lib/feedback/provider.mjs';
 import { context } from './feedback-fixtures.mjs';
 import { createInterviewerProvider } from '../lib/interview/interviewer-provider.mjs';
 import { interviewerFixtures } from '../lib/interview/interviewer-fixtures.mjs';
+
+test('review: Vercel production refuses enabled AI mock in transport and API key selection', () => {
+  const env = { AI_MOCK: '1', VERCEL_ENV: 'production' };
+  assert.throws(() => createAiTransport(env, () => assert.fail('network')), /production/i);
+  assert.throws(() => aiApiKey(env), /production/i);
+});
+
+test('review: production keeps real transport when mock is off; preview and local allow mock', () => {
+  const real = () => assert.fail('network');
+  const env = { AI_MOCK: '0', VERCEL_ENV: 'production', GEMINI_API_KEY: 'configured-test-value' };
+  assert.equal(createAiTransport(env, real), real);
+  assert.equal(aiApiKey(env), 'configured-test-value');
+  for (const config of [{ AI_MOCK: '1', VERCEL_ENV: 'preview' }, { AI_MOCK: '1', NODE_ENV: 'production' }]) {
+    assert.notEqual(createAiTransport(config, real), real);
+    assert.equal(aiApiKey(config), 'ai-mock-test-key');
+  }
+});
 
 test('real feedback provider works with AI_MOCK and no Gemini key', async () => {
   const provider = createFeedbackProvider({ env: { AI_MOCK: '1' }, fetchImpl: () => { throw new Error('Network'); } });

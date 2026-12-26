@@ -84,7 +84,9 @@ test('SCRUM-254: edited and appended voice answers reach persisted feedback usin
     assert.equal(generations, before + 1);
   });
   assert.equal(Number((await store.db.query('select sum(calls) as n from public.ai_usage_daily')).rows[0].n), 2);
-  await t.test('SCRUM-262: a real one-second abort makes two provider calls and persists two quota consumptions', async () => {
+  for (const attemptTimeoutMs of [undefined, 100]) {
+  const expectedCalls = attemptTimeoutMs === undefined ? 1 : 2;
+  await t.test(`SCRUM-262: ${attemptTimeoutMs === undefined ? 'default total timeout' : 'explicit attempt timeouts'} persists exactly ${expectedCalls} quota consumption(s)`, async () => {
     const sessionId = await store.session({ type: 'technical', language: 'en' });
     const questionId = randomUUID();
     await store.db.query('insert into public.questions(id,session_id,position,content) values($1,$2,1,$3)', [questionId, sessionId, 'How would you validate your form?']);
@@ -100,16 +102,18 @@ test('SCRUM-254: edited and appended voice answers reach persisted feedback usin
         });
       } });
     const timing = [];
-    const timeoutService = createFeedbackService({ repository, provider, consume: createAiCallCounter(client), timeoutMs: 1000 });
+    const timeoutService = createFeedbackService({ repository, provider, consume: createAiCallCounter(client), timeoutMs: 1000, attemptTimeoutMs });
     const timeoutHandlers = createFeedbackHandlers({ authenticate: async () => ({ local: true }), makeService: () => timeoutService,
       observeTiming: event => timing.push(event) });
     const response = await timeoutHandlers.POST(new Request('http://local/api/evaluate-answer', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answerId }),
     }));
     assert.equal(response.status, 504); assert.equal((await response.json()).error.code, 'AI_TIMEOUT');
-    assert.equal(providerCalls, 2); assert.equal(await usage() - before, 2);
-    assert.deepEqual(timing.filter(e => e.stage === 'attempt_failed').map(e => [e.attempt, e.code]), [[1, 'AI_TIMEOUT'], [2, 'AI_TIMEOUT']]);
+    assert.equal(providerCalls, expectedCalls); assert.equal(await usage() - before, expectedCalls);
+    assert.deepEqual(timing.filter(e => e.stage === 'attempt_failed').map(e => [e.attempt, e.code]),
+      Array.from({ length: expectedCalls }, (_, index) => [index + 1, 'AI_TIMEOUT']));
     assert.deepEqual(await repository.read(answerId), { feedback: null, state: 'failed' });
     assert.equal((await repository.claim(answerId)).kind, 'claimed', 'Timeout releases the claim for manual retry');
   });
+  }
 });
