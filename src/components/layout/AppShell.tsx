@@ -10,7 +10,7 @@ const navigation = [
   { label: "Dashboard", href: "/dashboard", ready: true },
   { label: "New Interview", href: "/interview/new", ready: true },
   { label: "Analysis", href: "/analysis", ready: true },
-  { label: "Reports", href: "/reports", ready: false },
+  { label: "Reports", href: "/reports", ready: true },
   { label: "Practice Plan", href: "/practice-plan", ready: true },
   { label: "History", href: "/history", ready: true },
   { label: "Profile", href: "/profile", ready: true },

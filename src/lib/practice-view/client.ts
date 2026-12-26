@@ -127,3 +127,16 @@ export async function startPractice(
   if (!isText(body.sessionId)) throw new PracticeViewError("SERVER_ERROR");
   return body.sessionId;
 }
+
+// "Practice Similar Question" on the Answer Feedback page (UC-08 AF3 / UC-10 AF7, SCRUM-261).
+// One AI call the first time; the same answer again reopens the saved question.
+// Returns the practice session id; the page then opens /interview/{id}.
+export async function startSimilarPractice(answerId: string, options: { signal?: AbortSignal } = {}): Promise<string> {
+  if (PRACTICE_MOCK) {
+    await wait(900, options.signal);
+    return "mock-practice-similar";
+  }
+  const body = (await post("/api/practice/similar", { answerId }, options.signal)) as { sessionId?: unknown };
+  if (!isText(body.sessionId)) throw new PracticeViewError("SERVER_ERROR");
+  return body.sessionId;
+}

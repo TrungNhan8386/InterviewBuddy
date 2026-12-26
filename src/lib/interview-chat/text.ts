@@ -60,6 +60,9 @@ type ChatText = {
   practiceEnded: string;
   practiceNoReport: string;
   backToReport: string;
+  // SCRUM-261 (UC-08 AF3): practice started from one answer goes back to that feedback.
+  backToFeedback: string;
+  practiceSimilarNote: string;
   // SCRUM-129: empty answer and load-error states.
   emptyAnswer: string;
   loadErrorTitle: string;
@@ -151,6 +154,8 @@ export const CHAT_TEXT: Record<InterviewLanguage, ChatText> = {
     practiceEnded: "Bạn đã trả lời hết các câu luyện tập đã chọn.",
     practiceNoReport: "Phiên luyện tập không tạo báo cáo và không tính vào điểm tiến bộ. Điểm từng câu nằm trong phần nhận xét ở trên.",
     backToReport: "Quay lại báo cáo",
+    backToFeedback: "Quay lại nhận xét và tiếp tục phỏng vấn",
+    practiceSimilarNote: "Câu luyện tập tương tự. Câu trả lời và điểm ở đây không thay đổi buổi phỏng vấn gốc.",
     emptyAnswer: "Hãy viết câu trả lời trước khi gửi.",
     loadErrorTitle: "Không mở được buổi phỏng vấn",
     loading: "Đang tải buổi phỏng vấn…",
@@ -279,6 +284,8 @@ export const CHAT_TEXT: Record<InterviewLanguage, ChatText> = {
     practiceEnded: "You answered all the practice questions you chose.",
     practiceNoReport: "A practice session has no report and does not count toward your progress. The score of each answer is in its feedback above.",
     backToReport: "Back to report",
+    backToFeedback: "Back to feedback and continue the interview",
+    practiceSimilarNote: "Similar practice question. This answer and its score do not change your original interview.",
     emptyAnswer: "Please write an answer before sending.",
     loadErrorTitle: "Could not open the interview",
     loading: "Loading the interview…",

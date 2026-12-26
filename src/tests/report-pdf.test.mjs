@@ -46,7 +46,8 @@ test('English report: STAR shown, first session, summary unavailable, long timel
   const { text, pages } = await textOf(await renderReportPdf(report, { fontBytes }));
   assert.ok(pages >= 2);
   for (const expected of ['Interview report', 'Behavioral · Medium', 'STAR structure', 'First session, nothing to compare',
-    'Not available for typed answers', 'The AI summary is not available', 'Emoji ? and Chinese ?? cannot', `Page ${pages}/${pages}`]) {
+    'Not available for typed answers', 'The AI summary is not available', 'Emoji and Chinese ?? cannot', `Page ${pages}/${pages}`,
+    'InterviewBuddy · Interview report · ']) {
     assert.ok(text.includes(expected), `missing "${expected}"`);
   }
   assert.ok(!text.includes('Strengths'));
@@ -54,4 +55,21 @@ test('English report: STAR shown, first session, summary unavailable, long timel
 
 test('download file name uses the interview day in Vietnam time', () => {
   assert.equal(reportPdfFileName({ overview: { endedAt: '2026-11-24T18:30:00Z' }, generatedAt: '2026-11-25T00:00:00Z' }), 'interviewbuddy-report-2026-11-25.pdf');
+});
+
+test('SCRUM-253: decomposed (NFD) Vietnamese is drawn as whole letters, emoji are dropped, the position has its own line', async () => {
+  const nfd = (s) => s.normalize('NFD');
+  const report = {
+    ...sample,
+    settings: { ...sample.settings, targetPosition: nfd('Thực tập sinh Lập trình Frontend – Công ty Cổ phần Công nghệ Việt') },
+    summary: { status: 'ready', text: nfd('Bạn trả lời khá mạch lạc 👍🏽, có ví dụ cụ thể.'), strengths: [nfd('Nêu kết quả rõ ràng 😅.')], improvements: [nfd('Giảm từ đệm “ừm”.')] },
+  };
+  const { text } = await textOf(await renderReportPdf(report, { fontBytes }));
+  assert.equal(text, text.normalize('NFC'));
+  for (const expected of ['Bạn trả lời khá mạch lạc, có ví dụ cụ thể.', 'Nêu kết quả rõ ràng.', 'Giảm từ đệm “ừm”.',
+    'Vị trí: Thực tập sinh Lập trình Frontend – Công ty Cổ phần Công nghệ Việt']) {
+    assert.ok(text.includes(expected), `missing "${expected}"`);
+  }
+  assert.ok(!/\p{Mn}/u.test(text), 'no loose combining marks');
+  assert.ok(!/(lạc|ràng) ?\?/u.test(text), 'emoji are dropped, not shown as "?"');
 });

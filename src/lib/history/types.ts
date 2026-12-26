@@ -28,3 +28,35 @@ export interface HistoryResponse {
 
 export type HistoryTypeFilter = "all" | HistoryType;
 export type HistoryDateFilter = "all" | "7d" | "30d";
+
+// ---- Bookmarks (UC-12, SCRUM-239). Draft shape for Hưng's bookmark endpoints (SCRUM-241). ----
+
+export interface HistoryBookmark {
+  questionId: string;
+  sessionId: string;
+  question: string;
+  type: HistoryType;
+  targetPosition: string | null;
+  /** Start of the session that contains the question. */
+  sessionStartedAt: string;
+  /** When the question was bookmarked. */
+  createdAt: string;
+  /** False for a practice or unfinished session: there is no report to open (link to the session instead). */
+  hasReport: boolean;
+}
+
+export interface BookmarksResponse {
+  bookmarks: HistoryBookmark[];
+}
+
+/** Where the data on the page came from: the real API, or sample data because the API is not deployed yet. */
+export type HistorySource = "api" | "sample";
+
+export type HistoryErrorCode = "UNAUTHORIZED" | "NETWORK_ERROR" | "SERVER_ERROR" | "INVALID_RESPONSE";
+
+export class HistoryLoadError extends Error {
+  constructor(public code: HistoryErrorCode) {
+    super(code);
+    this.name = "HistoryLoadError";
+  }
+}

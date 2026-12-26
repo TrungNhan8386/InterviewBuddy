@@ -55,6 +55,15 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/intervie
   const row = session.data as unknown as Record<string, unknown>;
   // Questions start only on the first /next call; before that the timer has not started.
   const turns = toTurns((questions.data ?? []) as unknown as Record<string, unknown>[]);
+  const practiceRow = practice.error ? null : (practice.data as Record<string, unknown> | null);
+  // UC-08 AF3 (SCRUM-261, Khang): a "Practice Similar Question" session goes back to the feedback.
+  // Before migration 20261202000000 the column is missing: the query fails and "report" is kept.
+  let returnTo: "report" | "feedback" = "report";
+  const firstPracticeId = Array.isArray(practiceRow?.practice_question_ids) ? practiceRow.practice_question_ids[0] : null;
+  if (practiceRow?.practice_mode === "single" && typeof firstPracticeId === "string") {
+    const source = await auth.supabase.from("practice_questions").select("source_answer_id").eq("id", firstPracticeId).maybeSingle();
+    if (!source.error && typeof (source.data as { source_answer_id?: unknown } | null)?.source_answer_id === "string") returnTo = "feedback";
+  }
   const base = toSessionResponse(row);
   return apiJson({
     ...base,
@@ -62,17 +71,18 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/intervie
     turns,
     progress: toProgress(turns, base.settings.plannedQuestions),
     resume: toResumeState(row.status as SessionStatus, turns),
-    practice: toPractice(practice.error ? null : (practice.data as Record<string, unknown> | null)),
+    practice: toPractice(practiceRow, returnTo),
   });
 }
 
-// null for a normal interview; otherwise { mode, total, sourceSessionId }.
-function toPractice(row: Record<string, unknown> | null) {
+// null for a normal interview; otherwise { mode, total, sourceSessionId, returnTo }.
+function toPractice(row: Record<string, unknown> | null, returnTo: "report" | "feedback") {
   if (!row || (row.practice_mode !== "single" && row.practice_mode !== "all")) return null;
   const ids = Array.isArray(row.practice_question_ids) ? row.practice_question_ids : [];
   return {
     mode: row.practice_mode,
     total: ids.length,
     sourceSessionId: typeof row.practice_source_session_id === "string" ? row.practice_source_session_id : null,
+    returnTo,
   };
 }

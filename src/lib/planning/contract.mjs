@@ -35,7 +35,12 @@ export function validateSavedPlan(plan) {
   : plan.weakCriteria.length<1||plan.weakCriteria.length>2||!isUuid(plan.sourceSessionId))invalid();
  if(plan.dates.at(-1)!==plan.interviewDate||plan.dates.some((day,index)=>
   Date.parse(day)!==Date.parse(plan.dates[0])+index*86400000))invalid();
- const tasks=validatePlan(plan,plan);
- if(plan.tasks.some(task=>task.completed!==false))invalid();
+ if(!Array.isArray(plan.tasks))invalid();
+ const tasks=plan.tasks.map(task=>{
+ if(typeof task?.completed!=='boolean'||!criteria.includes(task.criterion))invalid();
+ validatePlan({tasks:[task]},{...plan,general:true,dates:[task.date]});
+ return {date:task.date,criterion:task.criterion,task:task.task,rationale:task.rationale,completed:task.completed};
+ });
+ if(!tasks||tasks.length!==plan.dates.length||tasks.some((task,i)=>task.date!==plan.dates[i]))invalid();
  return {...plan,tasks};
 }

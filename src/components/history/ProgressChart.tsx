@@ -23,7 +23,8 @@ export default function ProgressChart({ sessions }: { sessions: HistorySession[]
   const [active, setActive] = useState<number | null>(null);
   // The SVG is drawn at its real width, so labels keep their size from 360 px to desktop.
   const box = useRef<HTMLDivElement>(null);
-  const drawn = sessions.filter((s) => s.status === "completed" && s.overallScore !== null).length >= 2;
+  // UC-10: practice sessions are listed but never counted in the Progress Overview.
+  const drawn = sessions.filter((s) => s.status === "completed" && !s.isPractice && s.overallScore !== null).length >= 2;
   const [W, setW] = useState(640);
   useEffect(() => {
     const el = box.current;
@@ -33,7 +34,7 @@ export default function ProgressChart({ sessions }: { sessions: HistorySession[]
     return () => observer.disconnect();
   }, [drawn]);
   const points = sessions
-    .filter((s): s is HistorySession & { overallScore: number } => s.status === "completed" && s.overallScore !== null)
+    .filter((s): s is HistorySession & { overallScore: number } => s.status === "completed" && !s.isPractice && s.overallScore !== null)
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 
   const scores = points.map((p) => p.overallScore);

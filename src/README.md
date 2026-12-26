@@ -24,7 +24,8 @@ To check that the keys really work, open:
 `"ok": true` means everything works. Otherwise the `detail` field says what failed. The same URLs work on the staging site.
 
 - Fill in `.env.local` with the values Nhân sends you privately. **Never commit it.**
-- Without `.env.local` the app still starts, so you can build UI with mock data. Anything that calls Supabase will throw a clear error until the keys are set.
+- Without `.env.local` the dev server still starts, so you can build UI with mock data. Anything that calls Supabase will throw a clear error until the keys are set.
+- `npm run build` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`: without them it stops while prerendering `/dashboard`. The tests (`npm test`) need no keys.
 
 ## Scripts
 
@@ -34,7 +35,27 @@ To check that the keys really work, open:
 | `npm run build` | Production build (run it before opening a PR) |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript check without building |
+| `npm run typecheck` | TypeScript check without building: the app (generates Next.js route types first, so it also works on a fresh clone) and the Cypress tests (`cypress/tsconfig.json`) |
+
+## Tests (PA5, Sprint 5)
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Same as `npm run test:all` |
+| `npm run test:all` | Unit tests, then system tests, then the reports. Every step runs even if one fails; the exit code is non-zero if any failed |
+| `npm run test:unit` | Vitest with Istanbul coverage: the old `tests/*.test.mjs` files and `tests/unit/UA-*` (database and AI are faked, no keys needed) |
+| `npm run test:system` | Cypress system tests. Needs `.env.test` (copy `.env.test.example`). If nothing answers at `CYPRESS_BASE_URL` (default http://localhost:3000), it starts `next dev` there, runs Cypress and stops it again (log: `reports/system/server.log`) |
+| `npm run test:report` | Builds the reports below from the last unit and system run |
+| `npm run test:node` | The old `tests/*.test.mjs` files with `node --test` (Node 22.9+) |
+
+Reports (git-ignored, written to `reports/`):
+
+- `reports/summary.md` – tests and coverage (statements, methods, branches) for unit and system, and per testing agent
+- `reports/agents.csv`, `reports/test-results.csv`, `reports/feature-map.csv` (scenarios named `UC-xx-Sn [Fx]: ...`)
+- `reports/unit/coverage/index.html` – line-by-line unit coverage; `reports/unit/junit.xml`, `reports/unit/results.json`
+- `reports/system/results.json` and `reports/system/coverage/` – written by Cypress
+
+Testing agents (UA-01 … UA-08) and the code each one covers are listed in `tests/agents/registry.json`. Unit coverage scope: `vitest.config.mts`. To see the statements an agent misses: `node scripts/build-report.mjs --files UA-03`.
 
 ## Folder layout
 
@@ -106,7 +127,7 @@ To change the schema, add a **new** migration file (`YYYYMMDDHHMMSS_short_name.s
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests for the analysis module (Node 22.9+) |
+| `npm run test:unit` | Unit tests, including the analysis module |
 | `npm run verify:offline` | End-to-end check with a fake Gemini transport |
 | `npm run verify:live` | Sends 5 sample pairs to the real Gemini API (uses quota) |
 | `npm run verify:secrets` | Checks no keys leaked into code, reports or Git changes |

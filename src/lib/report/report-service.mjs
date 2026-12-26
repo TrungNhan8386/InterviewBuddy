@@ -7,6 +7,7 @@
 // report never spends the daily AI limit by itself.
 import { AiLimitError } from '../ai/daily-limit.mjs';
 import { buildReport, buildSummaryInput, toReportRow } from './report-builder.mjs';
+import { toSharedReport } from './report-share.mjs';
 import { ReportSummaryError } from './report-summary.mjs';
 
 export class ReportError extends Error {
@@ -37,7 +38,7 @@ export function createReportRepository(supabase) {
       return check(await supabase.from('questions').select(QUESTION_COLUMNS).eq('session_id', id).order('position'));
     },
     async savedReport(id) {
-      return check(await supabase.from('reports').select('summary, strengths, improvements, created_at').eq('session_id', id).maybeSingle());
+      return check(await supabase.from('reports').select('summary, strengths, improvements, created_at, share_token').eq('session_id', id).maybeSingle());
     },
     // The most recent earlier completed session that already has a report.
     async previous(session) {
@@ -54,6 +55,11 @@ export function createReportRepository(supabase) {
     },
     async save(row) {
       return check(await supabase.from('reports').upsert(row, { onConflict: 'session_id' }).select('created_at').single());
+    },
+    // Keeps the copy behind an active share link (UC-15) in step with the owner's report.
+    async refreshShared(sessionId, sharedReport) {
+      check(await supabase.from('reports').update({ shared_report: sharedReport })
+        .eq('session_id', sessionId).not('share_token', 'is', null));
     },
   };
 }
@@ -93,7 +99,7 @@ export function createReportService({ repository, provider, consume, now = () =>
     }
 
     const stored = await repository.save(toReportRow(sessionId, report, summary));
-    return {
+    const response = {
       sessionId,
       generatedAt: stored?.created_at ?? now().toISOString(),
       settings: {
@@ -112,5 +118,11 @@ export function createReportService({ repository, provider, consume, now = () =>
         : { status: 'unavailable', errorCode: summaryError, text: null, strengths: [], improvements: [] },
       timeline: report.timeline,
     };
+    // The report is shared (UC-15): the mentor's copy gets the same scores and summary.
+    // A failure here keeps the older copy and never breaks the owner's report.
+    if (saved?.share_token && repository.refreshShared) {
+      await repository.refreshShared(sessionId, toSharedReport(response)).catch(() => {});
+    }
+    return response;
   };
 }

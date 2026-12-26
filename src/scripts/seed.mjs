@@ -1,4 +1,4 @@
-// Seed script (SCRUM-55): two test users with a profile, a saved fit analysis and
+// Seed script (SCRUM-55, QA accounts added in SCRUM-292): two test users with a profile, a saved fit analysis and
 // sample interview sessions (one in progress, one completed with a report).
 //
 //   npm run seed
@@ -10,6 +10,7 @@
 // Run both migrations in src/supabase/migrations first.
 
 import { createClient } from '@supabase/supabase-js';
+import { resetQaAccounts } from './qa-seed.mjs';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -90,6 +91,12 @@ for (const user of USERS) {
   const id = await upsertUser(user);
   await seedUserData(user, id);
   console.log(`  ✓ ${user.email}  (${id})`);
+}
+// QA accounts for the PA5 system tests (SCRUM-292): qa.base, qa.uc17, qa.empty.
+try {
+  await resetQaAccounts({ log: console.log });
+} catch (error) {
+  fail(`QA accounts: ${error instanceof Error ? error.message : error}`);
 }
 console.log('Done. Sign in with the emails above and SEED_USER_PASSWORD.');
 

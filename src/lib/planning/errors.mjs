@@ -1,0 +1,25 @@
+// Stable HTTP status and safe messages shared by generation and follow-up APIs.
+export const PLAN_ERRORS = {
+ BAD_INPUT:[400,'Check the request fields.'],
+ PLAN_HORIZON_EXCEEDED:[400,'The planner supports up to 30 days including today.'],
+ UNAUTHORIZED:[401,'Please sign in first.'],
+ NOT_FOUND:[404,'The requested item is unavailable.'],
+ GENERAL_PLAN_CONFIRMATION:[409,'Complete an interview first, or explicitly accept a general plan.'],
+ NO_SCORED_ANSWERS:[409,'This session has no scored answers.'],
+ PLAN_CHANGED:[409,'The plan changed. Reload before editing.'],
+ GENERATION_IN_PROGRESS:[409,'A plan is being generated. Please wait.'],
+ LEASE_LOST:[409,'This generation is no longer current. Read the saved plan before retrying.'],
+ PLAN_DAILY_LIMIT:[429,'Daily plan limit reached. Resets at 00:00 Vietnam time.'],
+ AI_DAILY_LIMIT:[429,'Daily AI limit reached. Resets at 00:00 Vietnam time.'],
+ AI_RATE_LIMITED:[429,'The AI provider is rate limited. Wait before retrying.'],
+ AI_TIMEOUT:[504,'The AI took too long. Your existing plan is unchanged.'],
+ INVALID_OUTPUT:[502,'The AI returned an unusable plan. Your existing plan is unchanged.'],
+ AI_CONTENT_BLOCKED:[422,'The AI could not generate this plan. Your existing plan is unchanged.'],
+ DATABASE_NOT_READY:[503,'The planning database migration is not ready.'],
+ AI_NOT_CONFIGURED:[503,'The AI service is not configured.'],
+ AI_CONFIGURATION_ERROR:[503,'The AI configuration needs attention.'],
+ AI_UNAVAILABLE:[503,'The AI service is temporarily unavailable. Your existing plan is unchanged.'],
+ REQUEST_CANCELLED:[408,'The request was cancelled. Read the saved plan before retrying.'],
+ SERVER_ERROR:[500,'Could not complete the request. Read saved data before retrying.'],
+};
+export const statusForPlanCode=code=>PLAN_ERRORS[code]?.[0]??500;

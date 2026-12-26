@@ -1,8 +1,9 @@
+import {statusForPlanCode} from './errors.mjs';
 import { PlanError } from './contract.mjs';
 import { buildReport } from '../report/report-builder.mjs';
 import { isUuid } from '../interview/session-contract.mjs';
 export function createPlanningRepository(db) {
- async function rpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw new PlanError(['PGRST202','42883'].includes(error.code)?'DATABASE_NOT_READY':'SERVER_ERROR',503);if(data?.error)throw new PlanError(data.error,data.error==='PLAN_DAILY_LIMIT'?429:409);return data;}
+ async function rpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw new PlanError(['PGRST202','42883'].includes(error.code)?'DATABASE_NOT_READY':'SERVER_ERROR',503);if(data?.error)throw new PlanError(data.error,statusForPlanCode(data.error));return data;}
  return {
   async context(id,position){
    if(id!==undefined&&!isUuid(id))throw new PlanError('BAD_INPUT');
@@ -29,6 +30,8 @@ export function createPlanningRepository(db) {
    }
   },
   read:()=>rpc('read_practice_plan'),
+  claimVersioned:(fingerprint,id,version)=>rpc('claim_practice_plan_versioned',{p_fingerprint:fingerprint,p_plan_id:id,p_version:version}),
+  finishContext:(token,fingerprint,payload,meta,replan=false)=>rpc('finish_practice_plan_context',{p_token:token,p_fingerprint:fingerprint,p_payload:payload,p_meta:meta,p_replan:replan}),
   claim:fingerprint=>rpc('claim_practice_plan',{p_fingerprint:fingerprint}),
   finish:(token,fingerprint,payload)=>rpc('finish_practice_plan',{p_token:token,p_fingerprint:fingerprint,p_payload:payload}),
   release:token=>rpc('release_practice_plan',{p_token:token}),

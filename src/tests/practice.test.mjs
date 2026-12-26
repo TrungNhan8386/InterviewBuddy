@@ -151,7 +151,8 @@ test('service errors: not found, not completed, no scores, daily limit and AI fa
 });
 
 test('repository reports DATABASE_NOT_READY when the migration is missing', async () => {
-  const missing = { from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: null, error: { code: 'PGRST205' } }) }) }) }) };
+  const failed = async () => ({ data: null, error: { code: 'PGRST205' } });
+  const missing = { from: () => ({ select: () => ({ eq: () => ({ order: failed, is: () => ({ order: failed }) }) }) }) };
   await assert.rejects(createPracticeRepository(missing).saved(SESSION_ID), { code: 'DATABASE_NOT_READY' });
   const noRpc = { rpc: async () => ({ data: null, error: { code: 'PGRST202' } }) };
   await assert.rejects(createPracticeRepository(noRpc).start(SESSION_ID), { code: 'DATABASE_NOT_READY' });

@@ -5,7 +5,9 @@
 // (UC-10 alternative flow 1). Contract: docs/api/PRACTICE_API_v1.md
 import { AiLimitError } from '../ai/daily-limit.mjs';
 import { buildReport } from '../report/report-builder.mjs';
-import { buildPracticeInput, pickWeakCriteria, toPracticeResponse, toPracticeRows } from './practice-builder.mjs';
+import {
+  SIMILAR_PROMPT_VERSION, buildPracticeInput, buildSimilarInput, pickWeakCriteria, pickWeakestOfAnswer, toPracticeResponse, toPracticeRows,
+} from './practice-builder.mjs';
 import { PracticeAiError } from './practice-provider.mjs';
 
 export const PRACTICE_ERROR_STATUS = {
@@ -40,6 +42,9 @@ const SESSION_COLUMNS = 'id, status, round_type, difficulty, language, target_po
 const QUESTION_COLUMNS = 'id, position, kind, topic, content, created_at, '
   + 'answers (id, content, input_mode, duration_seconds, word_count, created_at, '
   + 'feedbacks (content_score, structure_score, clarity_score, confidence_score, overall_score, strengths, improvements))';
+const ANSWER_COLUMNS = 'id, question_id, '
+  + 'questions (id, session_id, position, kind, topic, content), '
+  + 'feedbacks (content_score, structure_score, clarity_score, confidence_score, overall_score, improvements)';
 const PRACTICE_COLUMNS = 'id, criterion, criterion_score, position, content, tip, language, practice_session_id, created_at';
 
 // The migration 20261124000000_practice_questions.sql has not been applied yet.
@@ -61,8 +66,28 @@ export function createPracticeRepository(supabase) {
     async questions(id) {
       return check(await supabase.from('questions').select(QUESTION_COLUMNS).eq('session_id', id).order('position'));
     },
+    // Only the targeted set of the report, never the "Practice Similar Question" items.
     async saved(id) {
-      return check(await supabase.from('practice_questions').select(PRACTICE_COLUMNS).eq('session_id', id).order('position'));
+      const rows = () => supabase.from('practice_questions').select(PRACTICE_COLUMNS).eq('session_id', id);
+      let result = await rows().is('source_answer_id', null).order('position');
+      // Before migration 20261202000000 the column does not exist and every row belongs to the set.
+      if (result.error?.code === '42703') result = await rows().order('position');
+      return check(result);
+    },
+    /** The answer with its question and feedback scores, or null (RLS: own answers only). */
+    async answer(answerId) {
+      return check(await supabase.from('answers').select(ANSWER_COLUMNS).eq('id', answerId).maybeSingle());
+    },
+    /** The similar question already saved for this answer, or null. */
+    async similarFor(answerId) {
+      return check(await supabase.from('practice_questions').select(PRACTICE_COLUMNS)
+        .eq('source_answer_id', answerId).maybeSingle());
+    },
+    /** Saves one similar question. Returns null if another request saved one first. */
+    async insertSimilar(row) {
+      const result = await supabase.from('practice_questions').insert(row).select(PRACTICE_COLUMNS).single();
+      if (result.error?.code === '23505') return null;
+      return check(result);
     },
     /** Inserts the whole set in one statement. Returns null if another request saved a set first. */
     async insert(rows) {
@@ -84,6 +109,8 @@ export function createPracticeRepository(supabase) {
     },
   };
 }
+
+const one = (value) => (Array.isArray(value) ? value[0] ?? null : value ?? null);
 
 export function createPracticeService({ repository, provider, consume }) {
   async function completedSession(sessionId) {
@@ -119,15 +146,7 @@ export function createPracticeService({ repository, provider, consume }) {
     if (!focus.length) throw new PracticeError('NOT_ENOUGH_SCORES');
 
     const input = buildPracticeInput(session, focus, questions);
-    try {
-      await consume();
-    } catch (error) {
-      if (error instanceof AiLimitError && error.code === 'AI_DAILY_LIMIT') {
-        throw new PracticeError('AI_DAILY_LIMIT', { resetAt: error.usage?.resetAt ?? null });
-      }
-      if (error instanceof AiLimitError && error.code === 'DATABASE_NOT_READY') throw new PracticeError('DATABASE_NOT_READY');
-      throw new PracticeError('AI_UNAVAILABLE');
-    }
+    await consumeAiCall();
     let groups;
     try {
       groups = await provider.generate(input, { signal });
@@ -147,5 +166,65 @@ export function createPracticeService({ repository, provider, consume }) {
     return repository.start(practiceQuestionId, mode);
   }
 
-  return { read, generate, start };
+  async function consumeAiCall() {
+    try {
+      await consume();
+    } catch (error) {
+      if (error instanceof AiLimitError && error.code === 'AI_DAILY_LIMIT') {
+        throw new PracticeError('AI_DAILY_LIMIT', { resetAt: error.usage?.resetAt ?? null });
+      }
+      if (error instanceof AiLimitError && error.code === 'DATABASE_NOT_READY') throw new PracticeError('DATABASE_NOT_READY');
+      throw new PracticeError('AI_UNAVAILABLE');
+    }
+  }
+
+  /**
+   * "Practice Similar Question" (UC-08 AF3 / UC-10 AF7, SCRUM-261): one similar
+   * question for the weakest criterion of this answer, opened as a "single"
+   * practice session. The same answer reuses its saved question (no AI call).
+   * The original interview, answer and feedback are never changed.
+   */
+  async function similar(answerId, { signal } = {}) {
+    const row = await repository.answer(answerId);
+    const question = one(row?.questions);
+    if (!row || !question) throw new PracticeError('NOT_FOUND');
+
+    const existing = await repository.similarFor(answerId);
+    if (existing) return { ...(await repository.start(existing.id, 'single')), practiceQuestionId: existing.id };
+
+    const feedback = one(row.feedbacks);
+    const focus = pickWeakestOfAnswer(feedback);
+    if (!focus) throw new PracticeError('NOT_ENOUGH_SCORES');
+    const session = await repository.session(question.session_id);
+    if (!session) throw new PracticeError('NOT_FOUND');
+    const asked = ((await repository.questions(question.session_id)) ?? [])
+      .sort((a, b) => a.position - b.position).map((q) => q.content);
+    const input = buildSimilarInput(session, question, focus, feedback, asked);
+
+    await consumeAiCall();
+    let item;
+    try {
+      item = await provider.similar(input, { signal });
+    } catch (error) {
+      if (error instanceof PracticeAiError) throw new PracticeError(error.code);
+      throw new PracticeError('AI_UNAVAILABLE');
+    }
+
+    const saved = await repository.insertSimilar({
+      session_id: question.session_id,
+      source_answer_id: answerId,
+      criterion: focus.criterion,
+      criterion_score: focus.score,
+      position: 1,
+      content: item.question,
+      tip: item.tip,
+      language: input.language,
+      model: provider.model ?? null,
+      prompt_version: SIMILAR_PROMPT_VERSION,
+    }) ?? (await repository.similarFor(answerId)); // another tab saved one at the same time
+    if (!saved) throw new PracticeError('SERVER_ERROR');
+    return { ...(await repository.start(saved.id, 'single')), practiceQuestionId: saved.id };
+  }
+
+  return { read, generate, start, similar };
 }

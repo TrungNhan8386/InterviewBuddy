@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ReportLoader from "@/components/report/ReportLoader";
 import ReportView from "@/components/report/ReportView";
 import { REPORT_DEMOS, mockReport, type ReportDemo } from "@/lib/report-view/mock";
-import { REPORT_STATE_TEXT } from "@/lib/report-view/text";
+import { REPORT_SAMPLE_NOTE } from "@/lib/report-view/text";
 
 export const metadata: Metadata = {
   title: "Báo cáo phỏng vấn – InterviewBuddy",
@@ -25,7 +25,7 @@ export default async function ReportPage({
     return (
       <div className="space-y-4">
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" role="note">
-          {REPORT_STATE_TEXT.sampleNote}
+          {REPORT_SAMPLE_NOTE}
         </p>
         <ReportView report={mockReport(demo as ReportDemo)} />
       </div>
