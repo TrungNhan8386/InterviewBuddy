@@ -1,3 +1,4 @@
+import { createAiTransport, aiApiKey } from '../ai/mock.mjs';
 import { ANALYSIS_PROMPT_CONFIG, promptText } from '../ai/prompt-config.mjs';
 import { AnalysisError, invalidAiResponse } from './errors.mjs';
 import { GEMINI_ANALYSIS_SCHEMA } from './contracts.mjs';
@@ -22,11 +23,12 @@ export function buildGeminiRequest(input) {
 }
 
 export function createGeminiProvider({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  fetchImpl = createAiTransport(env, fetchImpl);
   const model = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
   return {
     model,
     async analyze(input, { signal } = {}) {
-      const apiKey = env.GEMINI_API_KEY?.trim();
+      const apiKey = aiApiKey(env);
       if (!apiKey) {
         throw new AnalysisError('AI_NOT_CONFIGURED', 'Gemini API is not configured on the server.', 503);
       }

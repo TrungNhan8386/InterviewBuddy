@@ -18,6 +18,8 @@ const handlers = createFeedbackHandlers({
     repository: createFeedbackRepository(auth.supabase), provider: createFeedbackProvider(),
     consume: createAiCallCounter(auth.supabase),
     timeoutMs: Number(process.env.GEMINI_FEEDBACK_TIMEOUT_MS || 10000),
+    attemptTimeoutMs: process.env.GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS
+      ? Number(process.env.GEMINI_FEEDBACK_ATTEMPT_TIMEOUT_MS) : undefined,
   }),
   observeTiming: process.env.FEEDBACK_TIMING_LOGS === '1'
     ? event => console.info('[evaluate-answer timing]', JSON.stringify(event)) : undefined,

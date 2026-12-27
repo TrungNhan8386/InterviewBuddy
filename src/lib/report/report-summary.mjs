@@ -1,3 +1,4 @@
+import { createAiTransport, aiApiKey } from '../ai/mock.mjs';
 // Gemini call that writes the strengths and areas to improve of a whole session
 // (UC-09 step 5, SCRUM-190). Server only: the only code here that uses the key.
 // No automatic retry: the report is still returned without the summary on error.
@@ -32,11 +33,12 @@ export function buildSummaryRequest(input) {
 }
 
 export function createReportSummaryProvider({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  fetchImpl = createAiTransport(env, fetchImpl);
   const model = env.GEMINI_REPORT_MODEL?.trim() || env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
   return {
     model,
     async summarize(input, { signal } = {}) {
-      const apiKey = env.GEMINI_API_KEY?.trim();
+      const apiKey = aiApiKey(env);
       if (!apiKey) throw new ReportSummaryError('AI_NOT_CONFIGURED');
       const timeoutMs = Math.min(Number(env.GEMINI_TIMEOUT_MS || REPORT_SUMMARY_BUDGET_MS), REPORT_SUMMARY_BUDGET_MS);
       if (!/^[a-zA-Z0-9._-]{1,100}$/u.test(model) || !Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 45000) {
